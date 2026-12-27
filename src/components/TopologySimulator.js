@@ -29,7 +29,7 @@ function getLinkGeom(fromNode, toNode, curve = 0) {
     return {
       d: `M ${fromNode.x} ${fromNode.y} L ${toNode.x} ${toNode.y}`,
       mx: (fromNode.x + toNode.x) / 2,
-      my: (fromNode.y + toNode.y) / 2 - (isHorizontal ? 16 : 0)
+      my: (fromNode.y + toNode.y) / 2 + (isHorizontal ? 38 : 0)
     };
   }
   const cx = (fromNode.x + toNode.x) / 2;
@@ -37,7 +37,7 @@ function getLinkGeom(fromNode, toNode, curve = 0) {
   return {
     d: `M ${fromNode.x} ${fromNode.y} Q ${cx} ${cy} ${toNode.x} ${toNode.y}`,
     mx: cx,
-    my: cy + (curve > 0 ? 16 : -14)
+    my: cy + (curve > 0 ? 18 : -16)
   };
 }
 
@@ -72,10 +72,12 @@ function buildSvgMarkup(topoState, trace, currentHopIdx, selectedDeviceId) {
     `;
   }).join('');
 
-  const linkEls = topoState.links.map((link) => {
+  const linkPaths = [];
+  const linkLabels = [];
+  topoState.links.forEach((link) => {
     const a = topoState.nodes.find((n) => n.id === link.from);
     const b = topoState.nodes.find((n) => n.id === link.to);
-    if (!a || !b) return '';
+    if (!a || !b) return;
     const geom = getLinkGeom(a, b, link.curve || 0);
     const isTraversed = activeLinkSet.has(link.id);
     const isDown = link.status !== 'up';
@@ -88,15 +90,15 @@ function buildSvgMarkup(topoState, trace, currentHopIdx, selectedDeviceId) {
       else cls += ' is-active-path';
     }
     const displayLabel = (isDown ? 'PUTUS: ' : '') + link.label;
-    const pillW = Math.min(132, Math.max(66, displayLabel.length * 6.2 + 12));
-    return `
-      <g class="svg-link-group" data-link-id="${esc(link.id)}">
-        <path d="${geom.d}" class="${cls}" />
-        <rect x="${geom.mx - pillW / 2}" y="${geom.my - 10}" width="${pillW}" height="17" rx="4" fill="var(--bg-panel)" stroke="var(--border-subtle)" opacity="0.96"></rect>
-        <text x="${geom.mx}" y="${geom.my + 2}" text-anchor="middle" fill="${isDown ? 'var(--status-down)' : 'var(--text-secondary)'}" font-size="9" font-family="var(--font-mono)" font-weight="600">${esc(displayLabel.length > 20 ? `${displayLabel.slice(0, 19)}…` : displayLabel)}</text>
+    const pillW = Math.min(126, Math.max(58, displayLabel.length * 6 + 12));
+    linkPaths.push(`<g class="svg-link-group" data-link-id="${esc(link.id)}"><path d="${geom.d}" class="${cls}" /></g>`);
+    linkLabels.push(`
+      <g class="svg-link-group" data-link-id="${esc(link.id)}" style="cursor:pointer">
+        <rect x="${geom.mx - pillW / 2}" y="${geom.my - 9}" width="${pillW}" height="17" rx="4" fill="var(--bg-panel)" stroke="var(--border-subtle)" opacity="0.97"></rect>
+        <text x="${geom.mx}" y="${geom.my + 2.5}" text-anchor="middle" fill="${isDown ? 'var(--status-down)' : 'var(--text-secondary)'}" font-size="8.8" font-family="var(--font-mono)" font-weight="600">${esc(displayLabel.length > 18 ? `${displayLabel.slice(0, 17)}…` : displayLabel)}</text>
       </g>
-    `;
-  }).join('');
+    `);
+  });
 
   // Animated glowing dot on current hop
   let packetMarker = '';
@@ -115,8 +117,9 @@ function buildSvgMarkup(topoState, trace, currentHopIdx, selectedDeviceId) {
 
   return `
     <svg class="topology-svg" viewBox="0 0 920 420" role="img" aria-label="Diagram Topologi Jaringan Fixed Telco ${esc(topoState.title)}">
-      ${linkEls}
+      ${linkPaths.join('')}
       ${nodeEls}
+      ${linkLabels.join('')}
       ${packetMarker}
     </svg>
   `;
