@@ -1,5 +1,6 @@
 import { CURRICULUM_MODULES } from '../data/curriculum.js';
 import { markModuleDone, saveProgress } from '../state/progressStore.js';
+import { renderModuleIllustration } from './ModuleIllustrations.js';
 
 function escapeHtml(str) {
   return String(str)
@@ -72,6 +73,8 @@ export function renderRoadmapView(container, ctx) {
           <div class="callout-label">Analogi Lapangan Fixed Telco</div>
           <p>${escapeHtml(activeModule.analogy)}</p>
         </div>
+
+        <div id="module-illustration-mount" class="mt-16"></div>
 
         ${activeModule.sections.map((sec) => `
           <section class="article-section">
@@ -149,6 +152,8 @@ export function renderRoadmapView(container, ctx) {
       </article>
     </div>
   `;
+
+  renderModuleIllustration(container.querySelector('#module-illustration-mount'), activeModule.id, ctx);
 
   container.querySelectorAll('.module-item').forEach((btn) => {
     btn.addEventListener('click', () => {
