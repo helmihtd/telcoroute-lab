@@ -1,0 +1,90 @@
+/* Semantic design tokens — Dark NOC Engineering Studio (default) & Light Documentation Mode */
+
+:root,
+[data-theme="dark"] {
+  --bg-app: hsl(216, 28%, 7%);
+  --bg-panel: hsl(215, 24%, 11%);
+  --bg-elevated: hsl(215, 22%, 15%);
+  --bg-subtle: hsl(215, 20%, 18%);
+  --bg-canvas: hsl(216, 30%, 8%);
+  --bg-terminal: hsl(218, 32%, 6%);
+
+  --border-subtle: hsl(215, 18%, 20%);
+  --border-strong: hsl(215, 18%, 30%);
+
+  --text-primary: hsl(210, 25%, 96%);
+  --text-secondary: hsl(215, 16%, 74%);
+  --text-muted: hsl(215, 14%, 56%);
+
+  --accent-primary: hsl(188, 86%, 46%);
+  --accent-primary-hover: hsl(188, 88%, 54%);
+  --accent-primary-soft: hsla(188, 86%, 46%, 0.14);
+  --accent-primary-fg: hsl(216, 35%, 8%);
+
+  --status-up: hsl(152, 70%, 46%);
+  --status-up-soft: hsla(152, 70%, 46%, 0.14);
+
+  --status-warn: hsl(38, 92%, 56%);
+  --status-warn-soft: hsla(38, 92%, 56%, 0.14);
+
+  --status-down: hsl(352, 82%, 60%);
+  --status-down-soft: hsla(352, 82%, 60%, 0.15);
+
+  --accent-mpls: hsl(206, 85%, 60%);
+  --accent-mpls-soft: hsla(206, 85%, 60%, 0.14);
+
+  --accent-qinq: hsl(172, 68%, 48%);
+  --accent-qinq-soft: hsla(172, 68%, 48%, 0.14);
+
+  --shadow-sm: 0 1px 2px hsla(220, 40%, 2%, 0.45);
+  --shadow-md: 0 8px 24px hsla(220, 45%, 2%, 0.5);
+
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --topbar-height: 64px;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg-app: hsl(210, 28%, 96%);
+  --bg-panel: hsl(0, 0%, 100%);
+  --bg-elevated: hsl(210, 24%, 93%);
+  --bg-subtle: hsl(210, 20%, 89%);
+  --bg-canvas: hsl(210, 32%, 98%);
+  --bg-terminal: hsl(216, 28%, 11%);
+
+  --border-subtle: hsl(214, 20%, 85%);
+  --border-strong: hsl(214, 18%, 70%);
+
+  --text-primary: hsl(216, 32%, 12%);
+  --text-secondary: hsl(215, 18%, 34%);
+  --text-muted: hsl(215, 14%, 46%);
+
+  --accent-primary: hsl(192, 86%, 34%);
+  --accent-primary-hover: hsl(192, 88%, 28%);
+  --accent-primary-soft: hsla(192, 86%, 34%, 0.12);
+  --accent-primary-fg: hsl(0, 0%, 100%);
+
+  --status-up: hsl(152, 68%, 30%);
+  --status-up-soft: hsla(152, 68%, 32%, 0.11);
+
+  --status-warn: hsl(34, 92%, 38%);
+  --status-warn-soft: hsla(34, 92%, 44%, 0.13);
+
+  --status-down: hsl(352, 74%, 44%);
+  --status-down-soft: hsla(352, 74%, 44%, 0.12);
+
+  --accent-mpls: hsl(208, 78%, 40%);
+  --accent-mpls-soft: hsla(208, 78%, 40%, 0.11);
+
+  --accent-qinq: hsl(172, 70%, 30%);
+  --accent-qinq-soft: hsla(172, 70%, 30%, 0.11);
+
+  --shadow-sm: 0 1px 2px hsla(215, 28%, 18%, 0.08);
+  --shadow-md: 0 10px 28px hsla(215, 28%, 18%, 0.12);
+  color-scheme: light;
+}

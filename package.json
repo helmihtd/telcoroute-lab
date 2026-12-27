@@ -1,0 +1,16 @@
+{
+  "name": "telcoroute-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Platform interaktif belajar routing Fixed Telecom, Corporate Leased Line, L2VPN/L3VPN, Uplink Internasional, On-Net CDN & persiapan sertifikasi CCNA",
+  "scripts": {
+    "dev": "vite --port 4173 --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --host 127.0.0.1",
+    "test": "node --test tests/engine.test.js"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

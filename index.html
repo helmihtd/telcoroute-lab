@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TelcoRoute Lab — Platform Interaktif Routing Fixed Telecom &amp; CCNA</title>
+  <meta name="description" content="Pelajari routing Fixed Telecommunications dari dasar hingga mahir: Leased Line, L2VPN QinQ, MPLS L3VPN, OSPF Ring, BGP Dual-Homing, On-Net CDN, Uplink Internasional (IGW), dan persiapan sertifikasi CCNA." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d1520'/%3E%3Ccircle cx='9' cy='16' r='3.5' fill='%2312b8d4'/%3E%3Ccircle cx='23' cy='9' r='3' fill='%2320c97a'/%3E%3Ccircle cx='23' cy='23' r='3' fill='%234da6ff'/%3E%3Cpath d='M12 14.5L20.5 10.2M12 17.5L20.5 21.8' stroke='%23e2e8f0' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar" role="banner">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="28" height="28">
+              <circle cx="7" cy="16" r="3.4" fill="currentColor" opacity="0.95"></circle>
+              <circle cx="24" cy="8" r="3" fill="var(--status-up)"></circle>
+              <circle cx="24" cy="16" r="2.6" fill="var(--status-warn)"></circle>
+              <circle cx="24" cy="24" r="3" fill="var(--accent-mpls)"></circle>
+              <path d="M10.4 14.6L21 9.2M10.4 16H21.2M10.4 17.4L21 22.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.72"></path>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <h1 class="brand-title">TelcoRoute Lab</h1>
+            <p class="brand-subtitle">Fixed Telecom Routing &amp; Corporate Service Studio</p>
+          </div>
+        </div>
+
+        <nav class="primary-nav" aria-label="Navigasi utama">
+          <button id="nav-roadmap" class="nav-tab is-active" data-view="roadmap" type="button">Roadmap 7 Modul</button>
+          <button id="nav-simulator" class="nav-tab" data-view="simulator" type="button">Simulator &amp; Work Order</button>
+          <button id="nav-rosetta" class="nav-tab" data-view="rosetta" type="button">Kamus Multi-Vendor</button>
+          <button id="nav-subnet" class="nav-tab" data-view="subnet" type="button">Subnetting WAN</button>
+          <button id="nav-exam" class="nav-tab" data-view="exam" type="button">Ujian CCNA</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <div id="mastery-summary" class="mastery-summary" title="Ringkasan progres belajar Anda">
+            <span id="mastery-modules">0/7 Modul</span>
+            <span class="sep">&middot;</span>
+            <span id="mastery-wo">0/4 WO</span>
+            <span class="sep">&middot;</span>
+            <span id="mastery-exam">Ujian &mdash;</span>
+          </div>
+          <button id="btn-progress-backup" class="icon-btn" type="button" title="Backup atau pulihkan progres belajar (JSON)" aria-label="Backup progres belajar">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </button>
+          <button id="theme-toggle" class="icon-btn" type="button" title="Ganti tema Dark NOC / Light Documentation" aria-label="Ganti tema">
+            <span id="theme-toggle-icon" aria-hidden="true">&#9788;</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content" role="main"></main>
+
+    <div id="backup-modal" class="modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
+        <div class="modal-header">
+          <h2 id="backup-modal-title">Progres Belajar &amp; Backup JSON</h2>
+          <button id="backup-modal-close" class="icon-btn" type="button" aria-label="Tutup dialog">&times;</button>
+        </div>
+        <p class="text-secondary">Progres Anda tersimpan otomatis di browser ini (<code>localStorage</code>). Anda bisa mengekspor file backup JSON untuk dipindahkan ke perangkat lain.</p>
+        <div class="modal-actions">
+          <button id="btn-export-progress" class="btn btn-primary" type="button">Export Backup (.json)</button>
+          <label class="btn btn-secondary file-label" for="input-import-progress">
+            Import Backup (.json)
+            <input id="input-import-progress" type="file" accept="application/json" hidden />
+          </label>
+          <button id="btn-reset-progress" class="btn btn-danger" type="button">Reset Progres</button>
+        </div>
+        <p id="backup-feedback" class="modal-feedback" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
