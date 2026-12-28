@@ -1,12 +1,21 @@
 import { CURRICULUM_MODULES } from '../data/curriculum.js';
 import { markModuleDone, saveProgress } from '../state/progressStore.js';
 import { renderModuleIllustration } from './ModuleIllustrations.js';
+import { renderRoutingTableExplorer } from './RoutingTableExplorer.js';
 
 function escapeHtml(str) {
   return String(str)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
+}
+
+function formatBullet(text) {
+  const idx = text.indexOf(':');
+  if (idx > 0 && idx <= 56) {
+    return `<strong class="bullet-lead">${escapeHtml(text.slice(0, idx + 1))}</strong>${escapeHtml(text.slice(idx + 1))}`;
+  }
+  return escapeHtml(text);
 }
 
 export function renderRoadmapView(container, ctx) {
@@ -79,7 +88,8 @@ export function renderRoadmapView(container, ctx) {
         ${activeModule.sections.map((sec) => `
           <section class="article-section">
             <h3>${escapeHtml(sec.heading)}</h3>
-            ${sec.bullets ? `<ul class="article-list">${sec.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>` : ''}
+            ${sec.paragraphs ? sec.paragraphs.map((p) => `<p class="article-para">${escapeHtml(p)}</p>`).join('') : ''}
+            ${sec.bullets ? `<ul class="article-list">${sec.bullets.map((b) => `<li>${formatBullet(b)}</li>`).join('')}</ul>` : ''}
             ${sec.table ? `
               <div class="table-wrap mt-12">
                 <table class="data-table">
@@ -92,8 +102,16 @@ export function renderRoadmapView(container, ctx) {
                 </table>
               </div>
             ` : ''}
+            ${sec.tip ? `
+              <div class="callout callout-warn mt-12">
+                <div class="callout-label">${escapeHtml(sec.tip.label)}</div>
+                <p>${escapeHtml(sec.tip.text)}</p>
+              </div>
+            ` : ''}
           </section>
         `).join('')}
+
+        ${activeModule.id === 'mod-2' ? '<div id="mod2-rt-explorer-mount" class="mt-16"></div>' : ''}
 
         <section class="article-section">
           <h3>Contoh Konfigurasi / Output CLI (Acuan Cisco IOS)</h3>
@@ -120,7 +138,7 @@ export function renderRoadmapView(container, ctx) {
             const answered = savedIdx !== undefined;
             return `
               <div class="quiz-question-box">
-                <p><strong>${qIdx + 1}.</strong> ${escapeHtml(q.question)}</p>
+                <p style="white-space:pre-line"><strong>${qIdx + 1}.</strong> ${escapeHtml(q.question)}</p>
                 <div class="quiz-options">
                   ${q.options.map((opt, optIdx) => {
                     let cls = '';
@@ -154,6 +172,9 @@ export function renderRoadmapView(container, ctx) {
   `;
 
   renderModuleIllustration(container.querySelector('#module-illustration-mount'), activeModule.id, ctx);
+  if (activeModule.id === 'mod-2') {
+    renderRoutingTableExplorer(container.querySelector('#mod2-rt-explorer-mount'), ctx);
+  }
 
   container.querySelectorAll('.module-item').forEach((btn) => {
     btn.addEventListener('click', () => {
