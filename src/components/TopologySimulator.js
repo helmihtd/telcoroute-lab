@@ -4,6 +4,8 @@ import { tracePacketFlow } from '../engine/routingEngine.js';
 import { markWorkOrderSolved } from '../state/progressStore.js';
 import { renderPacketXRay } from './PacketXRayInspector.js';
 import { executeCliCommand, renderMiniCli } from './MiniCliTerminal.js';
+import { mountTopology3D } from '../three/topology3dView.js';
+import { disposeActiveStage } from '../three/stageManager.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -29,7 +31,7 @@ function getLinkGeom(fromNode, toNode, curve = 0) {
     return {
       d: `M ${fromNode.x} ${fromNode.y} L ${toNode.x} ${toNode.y}`,
       mx: (fromNode.x + toNode.x) / 2,
-      my: (fromNode.y + toNode.y) / 2 + (isHorizontal ? 38 : 0)
+      my: (fromNode.y + toNode.y) / 2 + (isHorizontal ? 42 : 0)
     };
   }
   const cx = (fromNode.x + toNode.x) / 2;
@@ -39,6 +41,54 @@ function getLinkGeom(fromNode, toNode, curve = 0) {
     mx: cx,
     my: cy + (curve > 0 ? 18 : -16)
   };
+}
+
+function renderIsoHardwareIcon(role, color) {
+  if (role === 'cpe' || role === 'l2-switch') {
+    // Isometric 1U Router / Switch chassis with RJ45/SFP ports & LEDs
+    return `
+      <g transform="translate(-32, -20)">
+        <polygon points="8,10 54,10 62,18 16,18" fill="${color}" opacity="0.35" stroke="${color}" stroke-width="1.4"></polygon>
+        <rect x="8" y="18" width="46" height="18" rx="3" fill="var(--bg-elevated)" stroke="${color}" stroke-width="1.6"></rect>
+        <polygon points="54,18 62,18 62,31 54,36" fill="var(--bg-panel)" stroke="${color}" stroke-width="1.2"></polygon>
+        <rect x="13" y="23" width="6" height="7" rx="1" fill="var(--accent-mpls)"></rect>
+        <rect x="21" y="23" width="6" height="7" rx="1" fill="var(--accent-mpls)"></rect>
+        <rect x="29" y="23" width="6" height="7" rx="1" fill="var(--bg-subtle)"></rect>
+        <rect x="40" y="23" width="10" height="7" rx="1" fill="var(--status-warn)"></rect>
+        <circle cx="16" cy="21" r="1.4" fill="var(--status-up)"></circle>
+      </g>
+    `;
+  }
+  if (role === 'host' || role === 'cdn' || role === 'ixp' || role === 'cloud') {
+    // Isometric Server Rack / Building tower
+    return `
+      <g transform="translate(-22, -30)">
+        <polygon points="6,8 34,2 44,8 16,14" fill="${color}" opacity="0.35" stroke="${color}" stroke-width="1.4"></polygon>
+        <rect x="6" y="10" width="28" height="36" rx="3" fill="var(--bg-elevated)" stroke="${color}" stroke-width="1.6"></rect>
+        <polygon points="34,10 44,6 44,40 34,46" fill="var(--bg-panel)" stroke="${color}" stroke-width="1.3"></polygon>
+        <rect x="10" y="16" width="20" height="5" rx="1" fill="var(--bg-subtle)"></rect>
+        <rect x="10" y="24" width="20" height="5" rx="1" fill="var(--bg-subtle)"></rect>
+        <rect x="10" y="32" width="20" height="5" rx="1" fill="var(--bg-subtle)"></rect>
+        <circle cx="27" cy="18.5" r="1.5" fill="var(--status-up)"></circle>
+        <circle cx="27" cy="26.5" r="1.5" fill="${color}"></circle>
+      </g>
+    `;
+  }
+  // Carrier PE / P-Core / IGW modular chassis
+  return `
+    <g transform="translate(-26, -28)">
+      <polygon points="6,9 40,2 50,8 16,15" fill="${color}" opacity="0.38" stroke="${color}" stroke-width="1.4"></polygon>
+      <rect x="6" y="11" width="34" height="33" rx="3" fill="var(--bg-elevated)" stroke="${color}" stroke-width="1.7"></rect>
+      <polygon points="40,11 50,7 50,37 40,44" fill="var(--bg-panel)" stroke="${color}" stroke-width="1.3"></polygon>
+      <rect x="10" y="16" width="5" height="22" rx="1" fill="${color}" opacity="0.55"></rect>
+      <rect x="17" y="16" width="5" height="22" rx="1" fill="${color}" opacity="0.55"></rect>
+      <rect x="24" y="16" width="5" height="22" rx="1" fill="${color}" opacity="0.55"></rect>
+      <rect x="31" y="16" width="5" height="22" rx="1" fill="var(--bg-subtle)"></rect>
+      <circle cx="12.5" cy="19" r="1.3" fill="var(--status-up)"></circle>
+      <circle cx="19.5" cy="19" r="1.3" fill="var(--status-up)"></circle>
+      <circle cx="26.5" cy="19" r="1.3" fill="var(--status-up)"></circle>
+    </g>
+  `;
 }
 
 function buildSvgMarkup(topoState, trace, currentHopIdx, selectedDeviceId) {
@@ -57,17 +107,14 @@ function buildSvgMarkup(topoState, trace, currentHopIdx, selectedDeviceId) {
     if (isSelected) cls += ' is-selected';
     if (isCurrent) cls += isDrop ? ' is-drop-hop' : ' is-current-hop';
 
-    const w = 128;
-    const h = 54;
-    const roleTag = node.role === 'l2-switch' ? 'L2-SW' : node.role.toUpperCase();
-    const rawSub = node.subtitle || roleTag;
+    const rawSub = node.subtitle || node.role.toUpperCase();
     const subText = rawSub.length > 22 ? `${rawSub.slice(0, 21)}…` : rawSub;
     return `
-      <g class="${cls}" data-node-id="${esc(node.id)}" transform="translate(${node.x - w / 2}, ${node.y - h / 2})">
-        <rect width="${w}" height="${h}" rx="10" fill="var(--bg-elevated)" stroke="${color}" stroke-width="${isCurrent ? 3 : 2}"></rect>
-        <rect x="0" y="0" width="${w}" height="6" rx="3" fill="${color}" opacity="0.88"></rect>
-        <text x="${w / 2}" y="25" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-weight="700">${esc(node.label)}</text>
-        <text x="${w / 2}" y="42" text-anchor="middle" fill="var(--text-muted)" font-size="8.8" font-family="var(--font-mono)">${esc(subText)}</text>
+      <g class="${cls}" data-node-id="${esc(node.id)}" transform="translate(${node.x}, ${node.y})">
+        ${isCurrent ? `<ellipse cx="0" cy="18" rx="44" ry="12" fill="none" stroke="${isDrop ? 'var(--status-down)' : 'var(--status-up)'}" stroke-width="2.5"></ellipse>` : ''}
+        ${renderIsoHardwareIcon(node.role, isDrop ? 'var(--status-down)' : color)}
+        <text x="0" y="34" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-weight="700">${esc(node.label)}</text>
+        <text x="0" y="47" text-anchor="middle" fill="var(--text-muted)" font-size="8.6" font-family="var(--font-mono)">${esc(subText)}</text>
       </g>
     `;
   }).join('');
@@ -100,23 +147,22 @@ function buildSvgMarkup(topoState, trace, currentHopIdx, selectedDeviceId) {
     `);
   });
 
-  // Animated glowing dot on current hop
   let packetMarker = '';
   if (activeHop) {
     const curNode = topoState.nodes.find((n) => n.id === activeHop.nodeId);
     if (curNode) {
       const markerColor = activeHop.status === 'drop' ? 'var(--status-down)' : (isMplsTrace ? 'var(--accent-mpls)' : (isQinQTrace ? 'var(--accent-qinq)' : 'var(--status-up)'));
       packetMarker = `
-        <g transform="translate(${curNode.x}, ${curNode.y - 36})">
-          <rect x="-34" y="-12" width="68" height="20" rx="10" fill="${markerColor}"></rect>
-          <text x="0" y="2" text-anchor="middle" fill="#07111c" font-size="10" font-weight="700" font-family="var(--font-mono)">${activeHop.status === 'drop' ? 'DROP!' : `HOP ${currentHopIdx + 1}`}</text>
+        <g transform="translate(${curNode.x}, ${curNode.y - 44})">
+          <rect x="-34" y="-12" width="68" height="19" rx="9" fill="${markerColor}"></rect>
+          <text x="0" y="1.5" text-anchor="middle" fill="#07111c" font-size="9.5" font-weight="700" font-family="var(--font-mono)">${activeHop.status === 'drop' ? 'DROP!' : `HOP ${currentHopIdx + 1}`}</text>
         </g>
       `;
     }
   }
 
   return `
-    <svg class="topology-svg" viewBox="0 0 920 420" role="img" aria-label="Diagram Topologi Jaringan Fixed Telco ${esc(topoState.title)}">
+    <svg class="topology-svg" viewBox="0 0 920 420" role="img" aria-label="Skema Hardware 2.5D ${esc(topoState.title)}">
       ${linkPaths.join('')}
       ${nodeEls}
       ${linkLabels.join('')}
@@ -137,7 +183,8 @@ export function createSimulatorController(ctx) {
     isPlaying: false,
     timerId: null,
     cliHistory: [],
-    lastVendorHint: 'Ketik "help" untuk daftar perintah verifikasi & perbaikan lab.'
+    lastVendorHint: 'Ketik "help" untuk daftar perintah verifikasi & perbaikan lab.',
+    viewMode: '3d'
   };
 
   function syncDefaults() {
@@ -310,11 +357,17 @@ export function createSimulatorController(ctx) {
         <div class="sim-left-col">
           <div class="panel">
             <div class="panel-header">
-              <span class="panel-title">${esc(sim.topoState.title)}</span>
-              <span class="badge ${trace.ok ? 'badge-up' : 'badge-down'}">${trace.ok ? 'JALUR NORMAL' : esc(trace.status)}</span>
+              <div class="filter-row">
+                <span class="panel-title">${esc(sim.topoState.title)}</span>
+                <span class="badge ${trace.ok ? 'badge-up' : 'badge-down'}">${trace.ok ? 'JALUR NORMAL' : esc(trace.status)}</span>
+              </div>
+              <div class="illus-tabs">
+                <button id="btn-sim-mode-3d" class="illus-tab-btn ${sim.viewMode === '3d' ? 'is-active' : ''}" type="button">Diorama 3D Interaktif</button>
+                <button id="btn-sim-mode-2d" class="illus-tab-btn ${sim.viewMode === '2.5d' ? 'is-active' : ''}" type="button">Skema Hardware 2.5D</button>
+              </div>
             </div>
-            <div class="canvas-wrap">
-              ${buildSvgMarkup(sim.topoState, trace, sim.currentHopIdx, sim.selectedDeviceId)}
+            <div id="sim-canvas-mount" class="canvas-wrap">
+              ${sim.viewMode === '2.5d' ? buildSvgMarkup(sim.topoState, trace, sim.currentHopIdx, sim.selectedDeviceId) : ''}
             </div>
             <div class="canvas-status-strip">
               <span class="status-metric">Pipa Aktif: <strong>${esc(trace.servicePipe || '—')}</strong></span>
@@ -331,6 +384,34 @@ export function createSimulatorController(ctx) {
         </div>
       </div>
     `;
+
+    // Mount 3D WebGL Diorama or clean up WebGL when in 2.5D schematic mode
+    const canvasMount = container.querySelector('#sim-canvas-mount');
+    if (sim.viewMode === '3d') {
+      mountTopology3D(canvasMount, {
+        topoState: sim.topoState,
+        trace,
+        currentHopIdx: sim.currentHopIdx,
+        selectedDeviceId: sim.selectedDeviceId,
+        onSelectNode: (nodeId) => {
+          sim.selectedDeviceId = nodeId;
+          const hopMatch = trace.hops.findIndex((h) => h.nodeId === nodeId);
+          if (hopMatch !== -1) sim.currentHopIdx = hopMatch;
+          render(container);
+        }
+      });
+    } else {
+      disposeActiveStage();
+    }
+
+    container.querySelector('#btn-sim-mode-3d')?.addEventListener('click', () => {
+      sim.viewMode = '3d';
+      render(container);
+    });
+    container.querySelector('#btn-sim-mode-2d')?.addEventListener('click', () => {
+      sim.viewMode = '2.5d';
+      render(container);
+    });
 
     // Mount Packet X-Ray & Mini-CLI
     renderPacketXRay(container.querySelector('#sim-xray-mount'), {

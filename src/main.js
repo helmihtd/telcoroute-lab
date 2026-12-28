@@ -10,6 +10,7 @@ import { createSimulatorController } from './components/TopologySimulator.js';
 import { renderCliRosettaView } from './components/CliRosettaView.js';
 import { renderSubnetWorkbench } from './components/SubnetWorkbench.js';
 import { renderCertExamView } from './components/CertExamView.js';
+import { disposeActiveStage } from './three/stageManager.js';
 
 const progress = loadProgress();
 let currentView = 'roadmap';
@@ -54,6 +55,7 @@ const simulator = createSimulatorController(appCtx);
 const mainEl = document.getElementById('main-content');
 
 function switchView(viewName) {
+  disposeActiveStage();
   if (currentView === 'simulator' && viewName !== 'simulator') {
     simulator.dispose();
   }

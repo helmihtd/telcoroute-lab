@@ -1,7 +1,24 @@
+import { mountStage3D } from '../three/stageManager.js';
+import {
+  attachPacketPulses,
+  createBuildingCutaway,
+  createCable3D,
+  createCarrierRouterChassis3D,
+  createDisplayPedestal,
+  createEnterpriseRouter3D,
+  createMetroSwitch3D,
+  createOceanSeabed,
+  createOdfFrame3D,
+  createOfficeWorkstation3D,
+  createOtbWallBox3D,
+  createOutdoorTrench,
+  createServerRack3D
+} from '../three/hardwareModels.js';
+
 /**
- * Interactive Physical & Logical Field Illustrations for all 7 Fixed Telecom Modules.
- * Each module provides 2 switchable diagram tabs + clickable numbered callouts (①–④)
- * using semantic CSS variables so both Dark NOC and Light Documentation modes look crisp.
+ * 14 Interactive 3D Diorama Scenes (2 tabs per module across all 7 modules).
+ * Learners can orbit 360°, zoom into actual RJ45/SFP router ports, click hardware
+ * devices or numbered callouts to smoothly fly the camera inside cutaway buildings.
  */
 
 function esc(str) {
@@ -11,855 +28,556 @@ function esc(str) {
     .replaceAll('>', '&gt;');
 }
 
-function zoneCls(activeSpot, num) {
-  return activeSpot === num ? 'illus-spot is-highlighted' : 'illus-spot';
+function addPicked(api, obj, x, y, z, spotNum, rotY = 0) {
+  obj.position.set(x, y, z);
+  obj.rotation.y = rotY;
+  api.scene.add(obj);
+  if (spotNum != null) api.registerPickable(obj, spotNum);
+  return obj;
 }
 
-function badgeCircle(x, y, num, activeSpot, color = 'var(--accent-primary)') {
-  const isHi = activeSpot === num;
-  return `
-    <g class="illus-badge" data-spot="${num}" style="cursor:pointer">
-      <circle cx="${x}" cy="${y}" r="${isHi ? 12 : 10.5}" fill="${isHi ? color : 'var(--bg-panel)'}" stroke="${color}" stroke-width="2"></circle>
-      <text x="${x}" y="${y + 4}" text-anchor="middle" fill="${isHi ? '#06111c' : 'var(--text-primary)'}" font-size="11" font-weight="700" font-family="var(--font-mono)">${num}</text>
-    </g>
-  `;
-}
-
-function rackIcon(x, y, w, h, title, sub, stroke = 'var(--border-strong)', barColor = 'var(--accent-primary)') {
-  return `
-    <g>
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="var(--bg-elevated)" stroke="${stroke}" stroke-width="1.8"></rect>
-      <rect x="${x}" y="${y}" width="${w}" height="6" rx="3" fill="${barColor}"></rect>
-      <text x="${x + w / 2}" y="${y + 26}" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-weight="700">${esc(title)}</text>
-      <text x="${x + w / 2}" y="${y + 43}" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" font-family="var(--font-mono)">${esc(sub)}</text>
-    </g>
-  `;
-}
-
-const ILLUSTRATIONS = {
+const SCENES_3D = {
   'mod-1': {
-    title: 'Ilustrasi Fisik & Layanan Fixed Telco',
+    title: 'Diorama 3D Fisik & Layanan Fixed Telco',
     tabs: [
       {
-        label: 'Fisik Kabel: Ruang Server → Sentral Telco',
+        label: 'Gedung Pelanggan → FO Tanah → Sentral Telco',
+        cam: [0, 8.2, 18.2],
+        target: [0, 1.0, 0],
         callouts: [
-          { num: 1, title: 'LAN Gedung Pelanggan (UTP RJ45)', desc: 'Server/PC terhubung ke port LAN Gi0/1 Router CE memakai kabel UTP biru standar Ethernet (tembaga Cat6).' },
-          { num: 2, title: 'Patch Cord FO Kuning (LC → OTB)', desc: 'Port WAN SFP Gi0/0 Router CE dicolok kabel fiber optik kuning (SMF LC-UPC) menuju kotak roset dinding (OTB).' },
-          { num: 3, title: 'Garis Demarkasi & Kabel Luar', desc: 'OTB adalah batas tanggung jawab! Dari OTB keluar via tiang/tanah ke ODF Sentral Telco (POP/STO) & Switch Metro-E.' },
-          { num: 4, title: 'Router PE → P-Core → Service Edge', desc: 'Router PE menerima paket Corporate, P-Core meneruskan label MPLS cepat, lalu dibagi ke On-Net CDN / IXP / IGW.' }
+          { num: 1, title: 'Ruang Server & Meja Kantor Pelanggan', desc: 'PC/Server terhubung lewat kabel UTP biru (Cat6 RJ45) ke port Gi0/1 Router CE di dalam gedung pelanggan.', focus: [-5.6, 0.2, 0.2], cam: [-6.0, 3.8, 7.0], radius: 1.5 },
+          { num: 2, title: 'Router CE → Patch Cord FO Kuning → OTB', desc: 'Dari port SFP Gi0/0 Router CE keluar kabel optik kuning LC menuju kotak roset OTB di dinding.', focus: [-3.3, 0.2, -0.4], cam: [-3.0, 3.0, 5.2], radius: 1.1 },
+          { num: 3, title: 'Garis Demarkasi & Kabel FO Bawah Tanah', desc: 'Tiang kuning menandai batas tanggung jawab! Kabel FO melintas di dalam pipa PVC bawah jalan ke ODF Sentral Telco.', focus: [0, 0.1, 0.5], cam: [0, 3.2, 6.2], radius: 1.3 },
+          { num: 4, title: 'Gedung POP: Metro-SW, PE, P-Core & Edge', desc: 'Di dalam sentral Telco, kabel naik ke ODF → Metro-SW → Chassis Router PE → P-Core → Rak CDN / IXP / IGW.', focus: [4.8, 0.2, -0.1], cam: [5.4, 4.6, 8.2], radius: 2.1 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 285" role="img" aria-label="Ilustrasi kabel fisik dari Server dan CE pelanggan menuju OTB, ODF Sentral Telco, PE, Core, dan Edge">
-            <!-- Zone backgrounds -->
-            <rect x="14" y="20" width="352" height="245" rx="12" fill="var(--accent-primary-soft)" opacity="0.28" stroke="var(--border-subtle)"></rect>
-            <text x="28" y="42" fill="var(--text-primary)" font-size="11.5" font-weight="700">GEDUNG PELANGGAN (Ruang Server)</text>
+        build(api) {
+          // Customer cutaway office building (Left)
+          const custBldg = createBuildingCutaway({ width: 5.8, depth: 4.4, height: 2.8, accentColor: 0x14b8d4 });
+          custBldg.position.set(-4.8, 0, 0);
+          api.scene.add(custBldg);
+          api.addLabel([-5.8, 3.25, -1.2], 'GEDUNG PELANGGAN', { sub: 'Area Tim IT Customer', color: 'cyan' });
 
-            <rect x="386" y="20" width="480" height="245" rx="12" fill="var(--bg-panel)" stroke="var(--border-subtle)"></rect>
-            <text x="402" y="42" fill="var(--text-primary)" font-size="11.5" font-weight="700">JARINGAN TELCO (POP / Sentral / Core Backbone)</text>
+          // Office workstation + Server rack
+          const desk = addPicked(api, createOfficeWorkstation3D({ scale: 0.9 }), -6.4, 0.18, 0.45, 1, 0.25);
+          api.addLabel([-6.4, 1.95, 0.45], 'PC / Server', { sub: 'LAN Gi0/1', spot: 1 });
 
-            <!-- Demarcation line -->
-            <line x1="376" y1="14" x2="376" y2="270" stroke="var(--status-warn)" stroke-width="2" stroke-dasharray="6 5"></line>
-            <rect x="322" y="248" width="108" height="20" rx="5" fill="var(--status-warn)"></rect>
-            <text x="376" y="262" text-anchor="middle" fill="#07111c" font-size="9.5" font-weight="700">GARIS DEMARKASI</text>
+          // Enterprise Router CE on pedestal shelf
+          addPicked(api, createDisplayPedestal(2.2, 0.72, 1.4, 0x243447), -4.15, 0.18, 0.45, 2);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.85, plugBlueOn: 0, plugYellowOn: 0 }), -4.15, 0.9, 0.45, 2);
+          api.addLabel([-4.15, 2.0, 0.45], 'Router CE', { sub: 'RJ45 + SFP WAN', color: 'cyan', spot: 2 });
 
-            <!-- Spot 1: Server -> UTP -> CE -->
-            <g class="${zoneCls(spot, 1)}">
-              ${rackIcon(24, 92, 86, 58, 'Server / PC', 'LAN Internal', 'var(--border-strong)', 'var(--accent-mpls)')}
-              <line x1="110" y1="121" x2="162" y2="121" stroke="var(--accent-mpls)" stroke-width="4"></line>
-              <line x1="110" y1="121" x2="162" y2="121" class="illus-flow-line" stroke="var(--text-primary)" stroke-width="1.6"></line>
-              <text x="136" y="109" text-anchor="middle" fill="var(--accent-mpls)" font-size="8.6" font-weight="700">UTP Biru</text>
-              <text x="136" y="138" text-anchor="middle" fill="var(--text-secondary)" font-size="8">RJ45 Cat6</text>
-              ${rackIcon(162, 82, 102, 78, 'Router CE', 'LAN:0/1 | WAN:0/0', 'var(--accent-primary)', 'var(--accent-primary)')}
-              <rect x="169" y="137" width="37" height="14" rx="3" fill="var(--accent-mpls-soft)" stroke="var(--accent-mpls)" stroke-width="1"></rect>
-              <text x="187.5" y="147" text-anchor="middle" fill="var(--text-primary)" font-size="7.6" font-family="var(--font-mono)">Gi0/1</text>
-              <rect x="219" y="137" width="37" height="14" rx="3" fill="var(--status-warn-soft)" stroke="var(--status-warn)" stroke-width="1"></rect>
-              <text x="237.5" y="147" text-anchor="middle" fill="var(--text-primary)" font-size="7.6" font-family="var(--font-mono)">SFP0/0</text>
-            </g>
+          // Wall-mounted OTB box
+          addPicked(api, createOtbWallBox3D(), -2.4, 1.35, -1.78, 2);
+          api.addLabel([-2.4, 2.15, -1.78], 'OTB / Roset', { sub: 'Demarkasi FO', color: 'amber', spot: 2 });
 
-            <!-- Spot 2: Patch cord FO -> OTB -->
-            <g class="${zoneCls(spot, 2)}">
-              <line x1="264" y1="121" x2="314" y2="121" stroke="var(--status-warn)" stroke-width="4"></line>
-              <line x1="264" y1="121" x2="314" y2="121" class="illus-flow-line" stroke="#fff" stroke-width="1.5"></line>
-              <text x="289" y="109" text-anchor="middle" fill="var(--status-warn)" font-size="8.4" font-weight="700">FO Kuning</text>
-              <text x="289" y="138" text-anchor="middle" fill="var(--text-secondary)" font-size="8">SFP LC</text>
-              <rect x="314" y="96" width="44" height="50" rx="6" fill="var(--bg-elevated)" stroke="var(--status-warn)" stroke-width="2"></rect>
-              <text x="336" y="118" text-anchor="middle" fill="var(--text-primary)" font-size="10.2" font-weight="700">OTB</text>
-              <text x="336" y="132" text-anchor="middle" fill="var(--text-secondary)" font-size="8.2">Roset</text>
-            </g>
+          // Street & Underground Trench + Demarcation post
+          const trench = createOutdoorTrench({ length: 3.2, showDemarc: true });
+          trench.position.set(-0.3, 0, 0);
+          api.scene.add(trench);
+          api.registerPickable(trench, 3);
+          api.addLabel([-0.3, 2.15, -0.95], 'GARIS DEMARKASI', { sub: 'Batas Customer | Telco', color: 'amber', spot: 3 });
 
-            <!-- Spot 3: Outdoor FO -> ODF -> Metro-E -->
-            <g class="${zoneCls(spot, 3)}">
-              <line x1="358" y1="121" x2="404" y2="121" stroke="var(--status-warn)" stroke-width="4"></line>
-              <line x1="358" y1="121" x2="404" y2="121" class="illus-flow-line" stroke="#07111c" stroke-width="1.4"></line>
-              <rect x="348" y="70" width="60" height="28" rx="5" fill="var(--bg-panel)" stroke="var(--border-subtle)" stroke-width="1"></rect>
-              <text x="378" y="82" text-anchor="middle" fill="var(--text-primary)" font-size="8.4" font-weight="700">Kabel FO</text>
-              <text x="378" y="93" text-anchor="middle" fill="var(--text-secondary)" font-size="7.6">Tanah/Tiang</text>
-              <rect x="404" y="96" width="52" height="50" rx="6" fill="var(--bg-elevated)" stroke="var(--status-warn)" stroke-width="1.8"></rect>
-              <text x="430" y="118" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-weight="700">ODF</text>
-              <text x="430" y="132" text-anchor="middle" fill="var(--text-secondary)" font-size="8.2">Rak STO</text>
-              <line x1="456" y1="121" x2="482" y2="121" stroke="var(--accent-qinq)" stroke-width="3"></line>
-              ${rackIcon(482, 92, 96, 58, 'Metro-SW', 'Agregasi L2', 'var(--accent-qinq)', 'var(--accent-qinq)')}
-            </g>
+          // Telco POP Cutaway Building (Right)
+          const popBldg = createBuildingCutaway({ width: 6.8, depth: 4.6, height: 3.0, accentColor: 0x22c55e, hasWindow: false });
+          popBldg.position.set(4.7, 0, 0);
+          api.scene.add(popBldg);
+          api.addLabel([4.7, 3.45, -1.4], 'GEDUNG SENTRAL TELCO (POP)', { sub: 'Area Engineer ISP / Carrier', color: 'green' });
 
-            <!-- Spot 4: PE -> P-Core -> Edge -->
-            <g class="${zoneCls(spot, 4)}">
-              <line x1="578" y1="121" x2="604" y2="121" stroke="var(--accent-primary)" stroke-width="3.5"></line>
-              <line x1="578" y1="121" x2="604" y2="121" class="illus-flow-line" stroke="#fff" stroke-width="1.3"></line>
-              ${rackIcon(604, 92, 86, 58, 'Router PE', 'L3 / VRF', 'var(--accent-primary)', 'var(--accent-primary)')}
-              <line x1="690" y1="121" x2="714" y2="121" stroke="var(--accent-mpls)" stroke-width="3.5"></line>
-              ${rackIcon(714, 92, 68, 58, 'P-Core', 'MPLS', 'var(--accent-mpls)', 'var(--accent-mpls)')}
-              <!-- Split to CDN / IXP / IGW -->
-              <path d="M 782 110 L 800 84 L 806 84" stroke="var(--status-up)" stroke-width="2.5" fill="none"></path>
-              <path d="M 782 121 L 806 121" stroke="var(--status-warn)" stroke-width="2.5" fill="none"></path>
-              <path d="M 782 132 L 800 160 L 806 160" stroke="var(--accent-mpls)" stroke-width="2.5" fill="none"></path>
-              <rect x="806" y="70" width="48" height="28" rx="6" fill="var(--status-up-soft)" stroke="var(--status-up)"></rect>
-              <text x="830" y="88" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">CDN</text>
-              <rect x="806" y="107" width="48" height="28" rx="6" fill="var(--status-warn-soft)" stroke="var(--status-warn)"></rect>
-              <text x="830" y="125" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">IXP</text>
-              <rect x="806" y="146" width="48" height="28" rx="6" fill="var(--accent-mpls-soft)" stroke="var(--accent-mpls)"></rect>
-              <text x="830" y="164" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">IGW</text>
-            </g>
+          addPicked(api, createOdfFrame3D(), 2.05, 0.18, -0.8, 3);
+          api.addLabel([2.05, 2.85, -0.8], 'Rak ODF', { sub: 'Terminasi FO', color: 'amber', spot: 3 });
 
-            <!-- Summary strip inside SVG -->
-            <rect x="24" y="190" width="328" height="44" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)"></rect>
-            <text x="188" y="209" text-anchor="middle" fill="var(--text-primary)" font-size="10.2" font-weight="700">Tanggung Jawab Tim IT Pelanggan</text>
-            <text x="188" y="224" text-anchor="middle" fill="var(--text-secondary)" font-size="9.2">Server, Kabel UTP, Firewall, Konfig CE (jika un-managed)</text>
+          addPicked(api, createDisplayPedestal(1.9, 0.9, 1.2, 0x1e2d3f), 3.6, 0.18, 0.6, 4);
+          addPicked(api, createMetroSwitch3D({ scale: 0.72 }), 3.6, 1.08, 0.6, 4);
+          api.addLabel([3.6, 1.95, 0.6], 'Metro-SW', { sub: 'Agregasi L2', color: 'cyan', spot: 4 });
 
-            <rect x="404" y="190" width="448" height="44" rx="8" fill="var(--bg-elevated)" stroke="var(--border-strong)"></rect>
-            <text x="628" y="209" text-anchor="middle" fill="var(--text-primary)" font-size="10.2" font-weight="700">Tanggung Jawab Engineer Fixed Telco (ISP / Carrier)</text>
-            <text x="628" y="224" text-anchor="middle" fill="var(--text-secondary)" font-size="9.2">OTB/FO Outdoor, Redaman dBm, Metro-SW, PE/VRF, Core MPLS, CDN/IGW</text>
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.85, accentColor: 0x14b8d4 }), 5.2, 0.18, -0.35, 4);
+          api.addLabel([5.2, 2.65, -0.35], 'Router PE', { sub: 'L3 / VRF', color: 'cyan', spot: 4 });
 
-            ${badgeCircle(136, 74, 1, spot, 'var(--accent-mpls)')}
-            ${badgeCircle(289, 74, 2, spot, 'var(--status-warn)')}
-            ${badgeCircle(480, 74, 3, spot, 'var(--accent-qinq)')}
-            ${badgeCircle(694, 74, 4, spot, 'var(--accent-primary)')}
-          </svg>
-        `
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.85, accentColor: 0x3b82f6 }), 6.95, 0.18, -0.35, 4);
+          api.addLabel([6.95, 2.65, -0.35], 'P-Core', { sub: 'MPLS / CDN-IGW', color: 'blue', spot: 4 });
+
+          // Cables & animated pulses
+          const cUtp = createCable3D({ points: [[-5.9, 1.1, 0.5], [-5.2, 0.95, 0.95], [-4.8, 1.05, 1.1]], color: 0x2563eb, radius: 0.048 });
+          api.scene.add(cUtp.group);
+          attachPacketPulses(api.scene, cUtp.curve, api, { color: 0x60a5fa, count: 1, speed: 0.6, radius: 0.09 });
+
+          const cFoIn = createCable3D({ points: [[-3.75, 1.05, 1.1], [-3.2, 0.9, 0.65], [-2.4, 1.0, -1.65]], color: 0xfacc15, radius: 0.045 });
+          api.scene.add(cFoIn.group);
+          attachPacketPulses(api.scene, cFoIn.curve, api, { color: 0xfde047, count: 1, speed: 0.55, radius: 0.08 });
+
+          const cOut = createCable3D({ points: [[-2.4, 1.0, -1.65], [-1.8, -0.22, 0.78], [1.4, -0.22, 0.78], [2.05, 0.7, -0.5]], color: 0xf59e0b, radius: 0.06 });
+          api.scene.add(cOut.group);
+          attachPacketPulses(api.scene, cOut.curve, api, { color: 0x22c55e, count: 2, speed: 0.35, radius: 0.1 });
+
+          const cPop = createCable3D({ points: [[2.05, 1.6, -0.5], [3.1, 1.25, 0.5], [3.9, 1.2, 0.5], [5.2, 1.35, -0.1], [6.95, 1.35, -0.1]], color: 0x14b8d4, radius: 0.05 });
+          api.scene.add(cPop.group);
+          attachPacketPulses(api.scene, cPop.curve, api, { color: 0x38bdf8, count: 2, speed: 0.42, radius: 0.09 });
+          void desk;
+        }
       },
       {
-        label: 'Perbandingan Pipa: DIA vs L2VPN vs L3VPN',
+        label: '3 Jalur Corporate: DIA vs L2VPN vs L3VPN',
+        cam: [0, 8.2, 14.8],
+        target: [0, 0.6, 0],
         callouts: [
-          { num: 1, title: 'DIA Leased Line (Layer 3 Internet)', desc: 'Satu kantor tersambung langsung ke Internet global lewat IP WAN /30 milik Telco.' },
-          { num: 2, title: 'L2VPN Metro-E (Kabel Virtual)', desc: 'Jaringan Telco tidak membaca IP pelanggan — dua kantor serasa dicolok 1 switch LAN panjang.' },
-          { num: 3, title: 'MPLS L3VPN (Cloud VRF Privat)', desc: 'Tiap cabang bertukar rute Layer 3 ke router PE Telco di dalam ruang privat (VRF) yang aman.' }
+          { num: 1, title: 'DIA Leased Line (Layer 3 Internet)', desc: 'Satu kantor tersambung langsung ke Router PE dan Internet global lewat link WAN /30.', focus: [0, 0.5, -3.2], cam: [0, 4.8, 4.8], radius: 1.5 },
+          { num: 2, title: 'L2VPN Metro-E (Pipa Kaca QinQ)', desc: 'Kantor HQ dan DRC tersambung di dalam pipa virtual S-VLAN 2500 tanpa PE membaca IP.', focus: [0, 0.5, 0], cam: [0, 4.8, 7.6], radius: 1.5 },
+          { num: 3, title: 'MPLS L3VPN (Brankas VRF Privat)', desc: 'Cabang-cabang korporat bertukar rute L3 melalui chassis PE dengan VRF terisolasi.', focus: [0, 0.5, 3.2], cam: [0, 4.8, 10.6], radius: 1.5 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 285" role="img" aria-label="Perbandingan 3 layanan Corporate: DIA, L2VPN, dan MPLS L3VPN">
-            <!-- Lane 1: DIA -->
-            <g class="${zoneCls(spot, 1)}">
-              <rect x="20" y="20" width="840" height="72" rx="10" fill="var(--bg-elevated)" stroke="var(--border-subtle)"></rect>
-              <rect x="20" y="20" width="175" height="72" rx="10" fill="var(--accent-primary-soft)"></rect>
-              <text x="107" y="50" text-anchor="middle" fill="var(--accent-primary)" font-size="11.5" font-weight="700">1. DIA Leased Line</text>
-              <text x="107" y="68" text-anchor="middle" fill="var(--text-secondary)" font-size="9.5">Internet 1:1 (L3)</text>
-              ${rackIcon(225, 30, 108, 52, 'CE Kantor', '0.0.0.0/0 → PE', 'var(--accent-primary)', 'var(--accent-primary)')}
-              <line x1="333" y1="56" x2="445" y2="56" stroke="var(--accent-primary)" stroke-width="3.5"></line>
-              <line x1="333" y1="56" x2="445" y2="56" class="illus-flow-line" stroke="#fff" stroke-width="1.4"></line>
-              <text x="389" y="47" text-anchor="middle" fill="var(--text-secondary)" font-size="9.2" font-family="var(--font-mono)">WAN /30</text>
-              ${rackIcon(445, 30, 128, 52, 'PE Telco', 'Static / eBGP', 'var(--accent-primary)', 'var(--accent-primary)')}
-              <line x1="573" y1="56" x2="675" y2="56" stroke="var(--status-up)" stroke-width="3.5"></line>
-              <rect x="675" y="34" width="150" height="44" rx="22" fill="var(--status-up-soft)" stroke="var(--status-up)" stroke-width="1.8"></rect>
-              <text x="750" y="60" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-weight="700">Internet / CDN</text>
-            </g>
+        build(api) {
+          // Lane 1: DIA (back z = -3.2)
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72 }), -4.8, 0.1, -3.2, 1);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.62, accentColor: 0x14b8d4 }), 0, 0.05, -3.2, 1);
+          addPicked(api, createServerRack3D({ scale: 0.62, tint: 0x22c55e }), 4.8, 0.05, -3.2, 1);
+          const l1 = createCable3D({ points: [[-3.8, 0.35, -3.2], [0, 0.9, -3.2], [4.3, 0.9, -3.2]], color: 0x14b8d4 });
+          api.scene.add(l1.group);
+          attachPacketPulses(api.scene, l1.curve, api, { color: 0x38bdf8, count: 2, speed: 0.4 });
+          api.addLabel([0, 1.9, -3.2], '1. DIA Leased Line', { sub: 'WAN /30 → Internet', color: 'cyan', spot: 1 });
 
-            <!-- Lane 2: L2VPN -->
-            <g class="${zoneCls(spot, 2)}">
-              <rect x="20" y="106" width="840" height="72" rx="10" fill="var(--bg-elevated)" stroke="var(--border-subtle)"></rect>
-              <rect x="20" y="106" width="175" height="72" rx="10" fill="var(--accent-qinq-soft)"></rect>
-              <text x="107" y="136" text-anchor="middle" fill="var(--accent-qinq)" font-size="11.5" font-weight="700">2. L2VPN Metro-E</text>
-              <text x="107" y="154" text-anchor="middle" fill="var(--text-secondary)" font-size="9.5">Kabel LAN Virtual (L2)</text>
-              ${rackIcon(225, 116, 108, 52, 'CE HQ (JKT)', '192.168.10.10', 'var(--accent-qinq)', 'var(--accent-qinq)')}
-              <rect x="360" y="120" width="320" height="44" rx="22" fill="var(--accent-qinq-soft)" stroke="var(--accent-qinq)" stroke-width="2" stroke-dasharray="6 4"></rect>
-              <text x="520" y="139" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-weight="700">Pipa QinQ Telco (S-VLAN 2500)</text>
-              <text x="520" y="154" text-anchor="middle" fill="var(--text-muted)" font-size="9">Telco TIDAK baca IP • TTL tidak turun</text>
-              <line x1="333" y1="142" x2="360" y2="142" stroke="var(--accent-qinq)" stroke-width="3.5"></line>
-              <line x1="680" y1="142" x2="710" y2="142" stroke="var(--accent-qinq)" stroke-width="3.5"></line>
-              ${rackIcon(710, 116, 120, 52, 'CE DRC (SBY)', '192.168.10.50', 'var(--accent-qinq)', 'var(--accent-qinq)')}
-            </g>
+          // Lane 2: L2VPN QinQ translucent pipe (middle z = 0)
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, accentColor: 0x14b8a6 }), -4.8, 0.1, 0, 2);
+          addPicked(api, createMetroSwitch3D({ scale: 0.72 }), -1.8, 0.15, 0, 2);
+          addPicked(api, createMetroSwitch3D({ scale: 0.72 }), 1.8, 0.15, 0, 2);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, accentColor: 0x14b8a6 }), 4.8, 0.1, 0, 2);
+          const l2 = createCable3D({ points: [[-3.8, 0.3, 0], [-1.8, 0.3, 0], [1.8, 0.3, 0], [3.8, 0.3, 0]], color: 0x60a5fa, outerPipeColor: 0x14b8a6, outerRadius: 0.24 });
+          api.scene.add(l2.group);
+          attachPacketPulses(api.scene, l2.curve, api, { color: 0x2dd4bf, count: 2, speed: 0.38 });
+          api.addLabel([0, 1.35, 0], '2. L2VPN Metro-E QinQ', { sub: 'Pipa S-VLAN 2500 (TTL Tetap)', color: 'green', spot: 2 });
 
-            <!-- Lane 3: L3VPN -->
-            <g class="${zoneCls(spot, 3)}">
-              <rect x="20" y="192" width="840" height="72" rx="10" fill="var(--bg-elevated)" stroke="var(--border-subtle)"></rect>
-              <rect x="20" y="192" width="175" height="72" rx="10" fill="var(--accent-mpls-soft)"></rect>
-              <text x="107" y="222" text-anchor="middle" fill="var(--accent-mpls)" font-size="11.5" font-weight="700">3. MPLS L3VPN</text>
-              <text x="107" y="240" text-anchor="middle" fill="var(--text-secondary)" font-size="9.5">Multi-Cabang VRF (L3)</text>
-              ${rackIcon(225, 202, 108, 52, 'CE Bank HQ', '10.10.1.0/24', 'var(--accent-mpls)', 'var(--accent-mpls)')}
-              <line x1="333" y1="228" x2="368" y2="228" stroke="var(--accent-mpls)" stroke-width="3"></line>
-              <rect x="368" y="204" width="304" height="48" rx="10" fill="var(--accent-mpls-soft)" stroke="var(--accent-mpls)" stroke-width="2"></rect>
-              <text x="520" y="224" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-weight="700">Cloud VRF-BANK (MP-BGP + MPLS)</text>
-              <text x="520" y="241" text-anchor="middle" fill="var(--text-muted)" font-size="9">Terisolasi dari VRF pelanggan lain</text>
-              <line x1="672" y1="228" x2="710" y2="228" stroke="var(--accent-mpls)" stroke-width="3"></line>
-              ${rackIcon(710, 202, 120, 52, 'CE Bank SBY', '10.20.1.0/24', 'var(--accent-mpls)', 'var(--accent-mpls)')}
-            </g>
-
-            ${badgeCircle(36, 36, 1, spot, 'var(--accent-primary)')}
-            ${badgeCircle(36, 122, 2, spot, 'var(--accent-qinq)')}
-            ${badgeCircle(36, 208, 3, spot, 'var(--accent-mpls)')}
-          </svg>
-        `
+          // Lane 3: MPLS L3VPN cutaway VRF (front z = 3.2)
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, accentColor: 0x3b82f6 }), -4.8, 0.1, 3.2, 3);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.65, cutawayVrf: true, accentColor: 0x3b82f6 }), 0, 0.05, 3.2, 3);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, accentColor: 0x3b82f6 }), 4.8, 0.1, 3.2, 3);
+          const l3 = createCable3D({ points: [[-3.8, 0.35, 3.2], [0, 0.9, 3.2], [3.8, 0.35, 3.2]], color: 0x3b82f6 });
+          api.scene.add(l3.group);
+          attachPacketPulses(api.scene, l3.curve, api, { color: 0x60a5fa, count: 2, speed: 0.42 });
+          api.addLabel([0, 1.9, 3.2], '3. MPLS L3VPN', { sub: 'VRF Terisolasi + Label MPLS', color: 'blue', spot: 3 });
+        }
       }
     ]
   },
 
   'mod-2': {
-    title: 'Ilustrasi Port IP WAN /30 vs LAN /29 & Saringan LPM',
+    title: '3D Close-Up Panel Port IP WAN /30 vs LAN /29',
     tabs: [
       {
-        label: 'Peta Port & Kabel: WAN /30 vs Publik /29',
+        label: 'Close-Up Panel Router CE & PE (/29 vs /30)',
+        cam: [0.2, 3.8, 9.2],
+        target: [0, 0.85, 0],
         callouts: [
-          { num: 1, title: 'Sisi LAN Pelanggan (/29 = 6 IP Usable)', desc: 'Dari port UTP Gi0/1 CE (.9) turun ke Switch LAN untuk Firewall (.10), Web Server (.11), dan Mail Server (.12).' },
-          { num: 2, title: 'Sisi WAN P2P (/30 = 2 IP Usable)', desc: 'Satu kabel fiber kuning P2P menghubungkan CE SFP Gi0/0 (.2) dan PE SFP Gi0/1/0 (.1). Tidak ada IP lain!' },
-          { num: 3, title: 'Mengapa PE Butuh Tahu Blok /29?', desc: 'Kabel /30 cuma alamat jalan antar-gerbang. Blok /29 di belakang CE harus dirutekan ke IP .2!' }
+          { num: 1, title: 'Blok Publik /29 di Port UTP Gi0/1', desc: 'Switch LAN membagi 6 IP usable (/29) melalui kabel UTP biru ke Firewall, Web Server, dan Mail Server.', focus: [-4.5, 0.6, 0.2], cam: [-4.8, 3.0, 6.2], radius: 1.5 },
+          { num: 2, title: 'Router CE: Beda Port UTP vs SFP!', desc: 'Lihat fisik panel depan CE: kiri slot RJ45 tembaga (LAN .9/29), kanan slot SFP logam optik (WAN .2/30).', focus: [-0.8, 0.85, 0.5], cam: [-0.6, 2.0, 4.6], radius: 1.2 },
+          { num: 3, title: 'Kabel Fiber Kuning /30 ke PE Telco', desc: 'Satu kabel P2P kuning langsung masuk ke slot SFP Gi0/1/0 di Router PE (.1/30). Tidak ada perangkat lain di tengah.', focus: [3.2, 0.85, 0.2], cam: [3.4, 2.4, 5.4], radius: 1.3 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 280" role="img" aria-label="Peta port kabel UTP LAN blok /29 dan fiber optik WAN /30 antara Router CE dan PE">
-            <g class="${zoneCls(spot, 1)}">
-              <rect x="20" y="34" width="265" height="214" rx="12" fill="var(--bg-panel)" stroke="var(--accent-mpls)" stroke-width="1.6"></rect>
-              <text x="152" y="56" text-anchor="middle" fill="var(--accent-mpls)" font-size="11" font-weight="700">BLOK PUBLIK PELANGGAN /29</text>
-              <text x="152" y="72" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" font-family="var(--font-mono)">103.50.20.8/29 (6 Usable: .9–.14)</text>
-              ${rackIcon(38, 102, 86, 46, 'Switch LAN', 'UTP RJ45', 'var(--border-strong)', 'var(--accent-mpls)')}
-              <line x1="124" y1="125" x2="152" y2="105" stroke="var(--accent-mpls)" stroke-width="2.5"></line>
-              <line x1="124" y1="125" x2="152" y2="152" stroke="var(--accent-mpls)" stroke-width="2.5"></line>
-              <line x1="124" y1="125" x2="152" y2="198" stroke="var(--accent-mpls)" stroke-width="2.5"></line>
-              <rect x="152" y="88" width="118" height="34" rx="6" fill="var(--bg-elevated)" stroke="var(--border-subtle)"></rect>
-              <text x="211" y="109" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-family="var(--font-mono)">Firewall .10</text>
-              <rect x="152" y="135" width="118" height="34" rx="6" fill="var(--bg-elevated)" stroke="var(--border-subtle)"></rect>
-              <text x="211" y="156" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-family="var(--font-mono)">Web Srv  .11</text>
-              <rect x="152" y="182" width="118" height="34" rx="6" fill="var(--bg-elevated)" stroke="var(--border-subtle)"></rect>
-              <text x="211" y="203" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-family="var(--font-mono)">Mail Srv .12</text>
-            </g>
+        build(api) {
+          // Server rack (/29) on left
+          addPicked(api, createServerRack3D({ scale: 0.9, tint: 0x38bdf8, serverCount: 5 }), -4.8, 0, -0.2, 1);
+          api.addLabel([-4.8, 2.45, -0.2], 'Rak Server /29', { sub: '6 IP Usable (.9–.14)', color: 'blue', spot: 1 });
 
-            <!-- UTP bridge from Switch to CE -->
-            <line x1="285" y1="125" x2="328" y2="125" stroke="var(--accent-mpls)" stroke-width="4"></line>
-            <text x="306" y="114" text-anchor="middle" fill="var(--accent-mpls)" font-size="8.8" font-weight="700">UTP</text>
+          // Switch on pedestal
+          addPicked(api, createDisplayPedestal(2.0, 0.45, 1.3), -3.0, 0, 0.7, 1);
+          addPicked(api, createMetroSwitch3D({ scale: 0.65 }), -3.0, 0.45, 0.7, 1);
 
-            <!-- CE Faceplate -->
-            <g>
-              <rect x="328" y="82" width="150" height="106" rx="10" fill="var(--bg-elevated)" stroke="var(--accent-primary)" stroke-width="2.2"></rect>
-              <rect x="328" y="82" width="150" height="26" rx="10" fill="var(--accent-primary-soft)"></rect>
-              <text x="403" y="99" text-anchor="middle" fill="var(--accent-primary)" font-size="11.5" font-weight="700">ROUTER CE</text>
-              <rect x="339" y="120" width="60" height="54" rx="5" fill="var(--bg-panel)" stroke="var(--accent-mpls)" stroke-width="1.5"></rect>
-              <text x="369" y="138" text-anchor="middle" fill="var(--text-primary)" font-size="9" font-weight="700">Gi0/1</text>
-              <text x="369" y="151" text-anchor="middle" fill="var(--accent-mpls)" font-size="8" font-family="var(--font-mono)">.9 /29</text>
-              <text x="369" y="164" text-anchor="middle" fill="var(--text-muted)" font-size="7.5">LAN GW</text>
-              <rect x="407" y="120" width="60" height="54" rx="5" fill="var(--bg-panel)" stroke="var(--status-warn)" stroke-width="1.5"></rect>
-              <text x="437" y="138" text-anchor="middle" fill="var(--text-primary)" font-size="9" font-weight="700">Gi0/0</text>
-              <text x="437" y="151" text-anchor="middle" fill="var(--status-warn)" font-size="8" font-family="var(--font-mono)">.2 /30</text>
-              <text x="437" y="164" text-anchor="middle" fill="var(--text-muted)" font-size="7.5">SFP WAN</text>
-            </g>
+          // Macro CE router
+          addPicked(api, createDisplayPedestal(3.0, 0.5, 1.7, 0x243447), -0.6, 0, 0.4, 2);
+          addPicked(api, createEnterpriseRouter3D({ scale: 1.15, plugBlueOn: 0, plugYellowOn: 0, accentColor: 0x14b8d4 }), -0.6, 0.5, 0.4, 2);
+          api.addLabel([-0.6, 1.85, 0.4], 'ROUTER CE', { sub: 'Gi0/1: .9/29 | SFP: .2/30', color: 'cyan', spot: 2 });
 
-            <!-- Spot 2: WAN /30 Yellow Fiber -->
-            <g class="${zoneCls(spot, 2)}">
-              <line x1="478" y1="147" x2="670" y2="147" stroke="var(--status-warn)" stroke-width="5"></line>
-              <line x1="478" y1="147" x2="670" y2="147" class="illus-flow-line" stroke="#07111c" stroke-width="1.6"></line>
-              <rect x="498" y="96" width="152" height="38" rx="8" fill="var(--status-warn-soft)" stroke="var(--status-warn)"></rect>
-              <text x="574" y="112" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">LINK WAN /30 (2 IP!)</text>
-              <text x="574" y="126" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="var(--font-mono)">203.130.10.0/30</text>
-              <text x="574" y="166" text-anchor="middle" fill="var(--text-muted)" font-size="8.8">.0 = Net | .3 = Bcast</text>
-              <text x="574" y="179" text-anchor="middle" fill="var(--text-secondary)" font-size="8.8">Modern: /31 hemat 50% IP</text>
-            </g>
+          // PE Telco chassis
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.95, accentColor: 0x22c55e }), 3.8, 0, -0.1, 3);
+          api.addLabel([3.8, 2.55, -0.1], 'PE TELCO', { sub: 'SFP Gi0/1/0: .1/30', color: 'green', spot: 3 });
 
-            <!-- Spot 3: PE Faceplate -->
-            <g class="${zoneCls(spot, 3)}">
-              <rect x="670" y="82" width="176" height="106" rx="10" fill="var(--bg-elevated)" stroke="var(--status-up)" stroke-width="2.2"></rect>
-              <rect x="670" y="82" width="176" height="26" rx="10" fill="var(--status-up-soft)"></rect>
-              <text x="758" y="99" text-anchor="middle" fill="var(--status-up)" font-size="11.5" font-weight="700">PE TELCO</text>
-              <rect x="684" y="120" width="66" height="54" rx="5" fill="var(--bg-panel)" stroke="var(--status-warn)" stroke-width="1.5"></rect>
-              <text x="717" y="138" text-anchor="middle" fill="var(--text-primary)" font-size="9" font-weight="700">Gi0/1/0</text>
-              <text x="717" y="151" text-anchor="middle" fill="var(--status-warn)" font-size="8" font-family="var(--font-mono)">.1 /30</text>
-              <text x="717" y="164" text-anchor="middle" fill="var(--text-muted)" font-size="7.5">SFP Access</text>
-              <rect x="758" y="120" width="76" height="54" rx="5" fill="var(--bg-panel)" stroke="var(--status-up)" stroke-width="1.2"></rect>
-              <text x="796" y="140" text-anchor="middle" fill="var(--text-primary)" font-size="8.5" font-weight="700">Route Balik:</text>
-              <text x="796" y="153" text-anchor="middle" fill="var(--status-up)" font-size="7.8" font-family="var(--font-mono)">/29 → .2</text>
-            </g>
+          const utp = createCable3D({ points: [[-4.3, 0.9, 0.3], [-3.0, 0.62, 1.15], [-1.55, 0.75, 1.35]], color: 0x2563eb, radius: 0.055 });
+          api.scene.add(utp.group);
+          attachPacketPulses(api.scene, utp.curve, api, { color: 0x60a5fa, count: 1, speed: 0.5 });
 
-            ${badgeCircle(42, 46, 1, spot, 'var(--accent-mpls)')}
-            ${badgeCircle(574, 78, 2, spot, 'var(--status-warn)')}
-            ${badgeCircle(758, 66, 3, spot, 'var(--status-up)')}
-          </svg>
-        `
+          const fo = createCable3D({ points: [[-0.18, 0.76, 1.35], [1.6, 0.65, 1.45], [3.2, 1.1, 0.55]], color: 0xfacc15, radius: 0.065 });
+          api.scene.add(fo.group);
+          attachPacketPulses(api.scene, fo.curve, api, { color: 0x22c55e, count: 2, speed: 0.45 });
+        }
       },
       {
-        label: 'Saringan Router: Longest Prefix Match',
+        label: '3D Gerbang Longest Prefix Match',
+        cam: [0, 5.2, 11.4],
+        target: [0, 0.9, 0],
         callouts: [
-          { num: 1, title: 'Paket Masuk Mencari Tujuan', desc: 'Paket tujuan 103.50.10.5 dibandingkan dengan seluruh baris tabel routing secara bersamaan.' },
-          { num: 2, title: 'Static /16 Kalah Meski AD 1!', desc: 'Jangan terkecoh AD kecil. Prefix /16 hanya cocok 16 bit — kalah dari /24 yang lebih spesifik.' },
-          { num: 3, title: 'OSPF /24 MENANG!', desc: 'Karena 24 bit cocok lebih spesifik (Longest Prefix Match), paket keluar lewat jalur OSPF /24.' }
+          { num: 1, title: 'Paket Tujuan 103.50.10.5', desc: 'Masuk ke mesin pemroses router dan langsung diuji ke semua entri tabel routing.', focus: [-4.6, 0.8, 0], cam: [-4.8, 3.0, 6.2], radius: 1.1 },
+          { num: 2, title: 'Static /16 Kalah Panjang Prefix', desc: 'Meskipun gerbang Static AD 1 berwarna emas, ia hanya cocok 16 bit sehingga tertutup bagi paket ini.', focus: [0, 1.0, 0], cam: [0, 3.6, 6.8], radius: 1.5 },
+          { num: 3, title: 'Gerbang OSPF /24 MENANG!', desc: 'Paling spesifik (24 bit)! Paket 3D bercahaya hijau langsung menembus gerbang OSPF /24.', focus: [1.5, 1.0, 2.3], cam: [2.2, 3.2, 7.6], radius: 1.4 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 265" role="img" aria-label="Ilustrasi saringan Longest Prefix Match di dalam router">
-            <g class="${zoneCls(spot, 1)}">
-              <rect x="24" y="96" width="150" height="72" rx="10" fill="var(--accent-primary-soft)" stroke="var(--accent-primary)" stroke-width="2"></rect>
-              <text x="99" y="122" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-weight="700">PAKET MASUK</text>
-              <text x="99" y="142" text-anchor="middle" fill="var(--accent-primary)" font-size="10.5" font-family="var(--font-mono)" font-weight="700">Dst: 103.50.10.5</text>
-            </g>
+        build(api) {
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.88 }), -4.6, 0.25, 0, 1);
+          api.addLabel([-4.6, 1.5, 0], 'Paket Masuk', { sub: 'Dst: 103.50.10.5', color: 'cyan', spot: 1 });
 
-            <line x1="174" y1="132" x2="232" y2="62" stroke="var(--border-strong)" stroke-width="2.5"></line>
-            <line x1="174" y1="132" x2="232" y2="132" stroke="var(--status-warn)" stroke-width="2.5"></line>
-            <line x1="174" y1="132" x2="232" y2="205" stroke="var(--status-up)" stroke-width="4"></line>
-            <line x1="174" y1="132" x2="232" y2="205" class="illus-flow-line" stroke="#fff" stroke-width="1.5"></line>
+          // 3 visual routing gates
+          const g0 = createDisplayPedestal(1.2, 1.6, 2.0, 0x334155);
+          addPicked(api, g0, 1.2, 0, -2.5, 2);
+          api.addLabel([1.2, 2.0, -2.5], '0.0.0.0/0', { sub: '0 bit — Kalah', spot: 2 });
 
-            <rect x="232" y="34" width="380" height="54" rx="8" fill="var(--bg-elevated)" stroke="var(--border-subtle)" stroke-dasharray="5 4"></rect>
-            <text x="252" y="57" fill="var(--text-secondary)" font-size="11" font-family="var(--font-mono)">0.0.0.0/0   (0 bit cocok)   • Static AD 1</text>
-            <text x="252" y="75" fill="var(--text-muted)" font-size="9.5">Terlalu umum — dipakai hanya jika tidak ada rute lain</text>
-            <rect x="640" y="45" width="210" height="32" rx="6" fill="var(--bg-panel)" stroke="var(--border-subtle)"></rect>
-            <text x="745" y="65" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-weight="600">KALAH (0 bit)</text>
+          const g16 = createDisplayPedestal(1.2, 1.8, 2.0, 0xb45309);
+          addPicked(api, g16, 1.2, 0, 0, 2);
+          api.addLabel([1.2, 2.2, 0], '103.50.0.0/16', { sub: 'Static AD 1 — Kalah!', color: 'amber', spot: 2 });
 
-            <g class="${zoneCls(spot, 2)}">
-              <rect x="232" y="104" width="380" height="56" rx="8" fill="var(--status-warn-soft)" stroke="var(--status-warn)" stroke-width="1.6"></rect>
-              <text x="252" y="128" fill="var(--text-primary)" font-size="11" font-family="var(--font-mono)">103.50.0.0/16  (16 bit)  • Static AD 1</text>
-              <text x="252" y="146" fill="var(--text-secondary)" font-size="9.5">Jebakan CCNA: AD 1 memang kecil, tapi prefix kalah panjang!</text>
-              <rect x="640" y="116" width="210" height="32" rx="6" fill="var(--status-warn-soft)" stroke="var(--status-warn)"></rect>
-              <text x="745" y="136" text-anchor="middle" fill="var(--status-warn)" font-size="10" font-weight="700">KALAH (16 &lt; 24 bit)</text>
-            </g>
+          const g24 = createDisplayPedestal(1.4, 2.1, 2.0, 0x15803d);
+          addPicked(api, g24, 1.2, 0, 2.5, 3);
+          api.addLabel([1.2, 2.5, 2.5], '103.50.10.0/24', { sub: 'OSPF 24 bit — MENANG!', color: 'green', spot: 3 });
 
-            <g class="${zoneCls(spot, 3)}">
-              <rect x="232" y="176" width="380" height="58" rx="8" fill="var(--status-up-soft)" stroke="var(--status-up)" stroke-width="2.4"></rect>
-              <text x="252" y="200" fill="var(--text-primary)" font-size="11" font-family="var(--font-mono)" font-weight="700">103.50.10.0/24 (24 bit)  • OSPF AD 110</text>
-              <text x="252" y="219" fill="var(--status-up)" font-size="9.5" font-weight="600">Paling spesifik! Longest Prefix Match SELALU nomor 1.</text>
-              <line x1="612" y1="205" x2="640" y2="205" stroke="var(--status-up)" stroke-width="3.5"></line>
-              <rect x="640" y="186" width="210" height="38" rx="6" fill="var(--status-up)"></rect>
-              <text x="745" y="209" text-anchor="middle" fill="#07111c" font-size="11" font-weight="700">&#10003; DIPILIH! KELUAR OSPF</text>
-            </g>
-
-            ${badgeCircle(36, 96, 1, spot, 'var(--accent-primary)')}
-            ${badgeCircle(232, 104, 2, spot, 'var(--status-warn)')}
-            ${badgeCircle(232, 176, 3, spot, 'var(--status-up)')}
-          </svg>
-        `
+          const winPath = createCable3D({ points: [[-3.5, 0.55, 0], [-1.2, 0.8, 1.6], [1.2, 1.3, 2.5], [4.5, 1.0, 2.5]], color: 0x22c55e, radius: 0.08 });
+          api.scene.add(winPath.group);
+          attachPacketPulses(api.scene, winPath.curve, api, { color: 0x4ade80, count: 3, speed: 0.45, radius: 0.14 });
+        }
       }
     ]
   },
 
   'mod-3': {
-    title: 'Ilustrasi Aktivasi Leased Line 2 Arah & Backup Floating',
+    title: 'Diorama 3D Routing 2 Arah & Backup Floating Static',
     tabs: [
       {
-        label: 'Wajib 2 Arah: Rute Pergi & Rute Balik',
+        label: 'Wajib 2 Arah (Pergi & Pulang)',
+        cam: [0, 6.2, 13.0],
+        target: [0, 1.0, 0],
         callouts: [
-          { num: 1, title: 'Arah Pergi (Default Route di CE)', desc: 'CE mengirim semua trafik internet (0.0.0.0/0) ke IP WAN PE (203.130.10.1).' },
-          { num: 2, title: 'Arah Pulang (Static Route di PE)', desc: 'PE wajib menyimpan rute balik ke blok publik /29 pelanggan mengarah ke IP WAN CE (203.130.10.2)!' },
-          { num: 3, title: 'Asymmetric Blackhole', desc: 'Jika baris rute balik di PE lupa dipasang, paket pergi tembus namun balasan mati di PE (RTO).' }
+          { num: 1, title: 'Arah Pergi (Default Route di CE)', desc: 'Jalur hijau di atas: CE mengarahkan semua paket 0.0.0.0/0 ke IP WAN PE (.1).', focus: [-1.5, 1.4, -0.4], cam: [-1.5, 4.4, 8.0], radius: 1.3 },
+          { num: 2, title: 'Arah Pulang (Static Route di PE)', desc: 'Jalur biru di bawah: PE wajib tahu cara pulang ke blok publik /29 via IP WAN CE (.2).', focus: [1.5, 0.4, 1.0], cam: [1.5, 3.4, 8.0], radius: 1.3 },
+          { num: 3, title: 'Gedung Customer & Sentral PE', desc: 'Jika PE lupa rute pulang, trafik pergi tembus namun balasan langsung berhenti di PE (RTO).', focus: [2.2, 0.4, -0.2], cam: [2.8, 3.8, 7.6], radius: 1.5 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 260" role="img" aria-label="Ilustrasi alur pergi dan pulang dua arah antara Server, CE, PE, dan Internet">
-            ${rackIcon(36, 96, 126, 62, 'Server Corp', '103.50.20.10/29', 'var(--border-strong)', 'var(--accent-mpls)')}
-            ${rackIcon(248, 96, 136, 62, 'Router CE', 'WAN .2 /30', 'var(--accent-primary)', 'var(--accent-primary)')}
-            ${rackIcon(496, 96, 136, 62, 'PE Telco', 'WAN .1 /30', 'var(--status-up)', 'var(--status-up)')}
-            ${rackIcon(720, 96, 124, 62, 'Internet', '8.8.8.8', 'var(--border-strong)', 'var(--accent-mpls)')}
+        build(api) {
+          addPicked(api, createBuildingCutaway({ width: 3.6, depth: 3.4, height: 2.3 }), -4.6, 0, 0, 1);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.8 }), -4.6, 0.18, 0.2, 1);
+          api.addLabel([-4.6, 2.7, -0.6], 'Gedung Customer', { sub: 'CE (.2/30) + /29', color: 'cyan', spot: 1 });
 
-            <!-- Spot 1: Forward path top -->
-            <g class="${zoneCls(spot, 1)}">
-              <path d="M 100 94 C 160 28, 710 28, 780 94" stroke="var(--status-up)" stroke-width="3.5" fill="none"></path>
-              <path d="M 100 94 C 160 28, 710 28, 780 94" class="illus-flow-line" stroke="#fff" stroke-width="1.4" fill="none"></path>
-              <rect x="295" y="24" width="290" height="28" rx="6" fill="var(--status-up-soft)" stroke="var(--status-up)"></rect>
-              <text x="440" y="42" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">1. PERGI: CE default 0.0.0.0/0 → 203.130.10.1 &#8594;</text>
-            </g>
+          addPicked(api, createOutdoorTrench({ length: 4.0, showDemarc: false }), 0, 0, 0, 2);
 
-            <!-- Physical cables -->
-            <line x1="162" y1="127" x2="248" y2="127" stroke="var(--border-strong)" stroke-width="3"></line>
-            <line x1="384" y1="127" x2="496" y2="127" stroke="var(--status-warn)" stroke-width="4"></line>
-            <text x="440" y="144" text-anchor="middle" fill="var(--status-warn)" font-size="9" font-family="var(--font-mono)">FO WAN /30</text>
-            <line x1="632" y1="127" x2="720" y2="127" stroke="var(--border-strong)" stroke-width="3"></line>
+          addPicked(api, createBuildingCutaway({ width: 3.6, depth: 3.4, height: 2.5, accentColor: 0x22c55e, hasWindow: false }), 4.6, 0, 0, 3);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.82, accentColor: 0x22c55e }), 4.6, 0.18, -0.1, 3);
+          api.addLabel([4.6, 2.9, -0.6], 'POP Telco (PE)', { sub: 'Wajib rute /29 → .2', color: 'green', spot: 3 });
 
-            <!-- Spot 2: Return path bottom -->
-            <g class="${zoneCls(spot, 2)}">
-              <path d="M 780 160 C 710 228, 160 228, 100 160" stroke="var(--accent-primary)" stroke-width="3.5" fill="none"></path>
-              <path d="M 780 160 C 710 228, 160 228, 100 160" class="illus-flow-line" stroke="#fff" stroke-width="1.4" fill="none"></path>
-              <rect x="280" y="206" width="320" height="28" rx="6" fill="var(--accent-primary-soft)" stroke="var(--accent-primary)"></rect>
-              <text x="440" y="224" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">&#8592; 2. PULANG: PE static /29 → 203.130.10.2</text>
-            </g>
+          const fwd = createCable3D({ points: [[-3.8, 1.0, 0.2], [0, 2.2, -0.5], [4.0, 1.6, -0.1]], color: 0x22c55e, radius: 0.065 });
+          api.scene.add(fwd.group);
+          attachPacketPulses(api.scene, fwd.curve, api, { color: 0x4ade80, count: 2, speed: 0.42 });
+          api.addLabel([0, 2.55, -0.5], 'PERGI: 0.0.0.0/0 → .1', { color: 'green', spot: 1 });
 
-            <!-- Spot 3: Drop alert marker on PE -->
-            <g class="${zoneCls(spot, 3)}">
-              <rect x="498" y="166" width="132" height="28" rx="6" fill="var(--status-down-soft)" stroke="var(--status-down)" stroke-dasharray="4 3"></rect>
-              <text x="564" y="184" text-anchor="middle" fill="var(--status-down)" font-size="8.8" font-weight="700">Lupa rute = DROP sini!</text>
-            </g>
-
-            ${badgeCircle(284, 38, 1, spot, 'var(--status-up)')}
-            ${badgeCircle(268, 220, 2, spot, 'var(--accent-primary)')}
-            ${badgeCircle(638, 178, 3, spot, 'var(--status-down)')}
-          </svg>
-        `
+          const ret = createCable3D({ points: [[4.0, 0.65, 0.3], [0, 0.4, 1.15], [-3.8, 0.55, 0.6]], color: 0x38bdf8, radius: 0.065 });
+          api.scene.add(ret.group);
+          attachPacketPulses(api.scene, ret.curve, api, { color: 0x7dd3fc, count: 2, speed: 0.42 });
+          api.addLabel([0, 0.95, 1.2], 'PULANG: /29 → .2', { color: 'cyan', spot: 2 });
+        }
       },
       {
-        label: 'Kabel Utama (AD 1) vs Backup (AD 250)',
+        label: '2 Kabel: FO Utama AD 1 vs Backup AD 250',
+        cam: [0, 6.0, 12.6],
+        target: [0, 0.9, 0],
         callouts: [
-          { num: 1, title: 'Link Utama: FO Merah-Hijau (AD 1)', desc: 'Selama kabel fiber utama UP, rute AD 1 selalu aktif membawa 100% trafik.' },
-          { num: 2, title: 'Link Cadangan: Floating Static (AD 250)', desc: 'Kabel/radio backup tetap terpasang tetapi disembunyikan (STANDBY) karena AD 250 > AD 1.' },
-          { num: 3, title: 'Auto-Failover Saat Kabel Putus', desc: 'Begitu link utama DOWN, router otomatis mengaktifkan rute backup AD 250 dalam hitungan detik!' }
+          { num: 1, title: 'FO Utama (AD 1 — AKTIF)', desc: 'Selama kabel fiber hijau bawah tanah UP, 100% trafik mengalir melalui jalur utama.', focus: [0, 0.2, 0.6], cam: [0, 3.2, 7.6], radius: 1.5 },
+          { num: 2, title: 'Backup Floating Static (AD 250)', desc: 'Jalur cadangan kuning siaga di atas/belakang. Baru aktif otomatis jika FO utama terputus!', focus: [0, 1.8, -1.2], cam: [0, 4.4, 8.2], radius: 1.5 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 265" role="img" aria-label="Dua kabel fisik antara CE dan PE: jalur utama Static AD 1 dan backup Floating Static AD 250">
-            ${rackIcon(80, 102, 150, 62, 'Router CE', 'Dual Link WAN', 'var(--accent-primary)', 'var(--accent-primary)')}
-            ${rackIcon(650, 102, 150, 62, 'PE Telco', 'POP Aggregation', 'var(--status-up)', 'var(--status-up)')}
+        build(api) {
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.95 }), -4.6, 0.2, 0, 1);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.9, accentColor: 0x22c55e }), 4.6, 0, 0, 1);
+          api.addLabel([-4.6, 1.6, 0], 'Router CE', { color: 'cyan', spot: 1 });
+          api.addLabel([4.6, 2.5, 0], 'PE Telco', { color: 'green', spot: 1 });
 
-            <g class="${zoneCls(spot, 1)}">
-              <path d="M 230 116 C 340 44, 540 44, 650 116" stroke="var(--status-up)" stroke-width="5" fill="none"></path>
-              <path d="M 230 116 C 340 44, 540 44, 650 116" class="illus-flow-line" stroke="#fff" stroke-width="1.6" fill="none"></path>
-              <rect x="330" y="34" width="220" height="40" rx="8" fill="var(--status-up-soft)" stroke="var(--status-up)"></rect>
-              <text x="440" y="51" text-anchor="middle" fill="var(--status-up)" font-size="10.5" font-weight="700">FO UTAMA • AKTIF (100%)</text>
-              <text x="440" y="66" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="var(--font-mono)">ip route 0.0.0.0/0 → .1 (AD 1)</text>
-            </g>
+          const main = createCable3D({ points: [[-3.6, 0.45, 0.45], [0, 0.2, 1.45], [3.8, 0.85, 0.45]], color: 0x22c55e, radius: 0.08 });
+          api.scene.add(main.group);
+          attachPacketPulses(api.scene, main.curve, api, { color: 0x4ade80, count: 3, speed: 0.46 });
+          api.addLabel([0, 0.75, 1.45], 'FO UTAMA • AD 1 (AKTIF)', { color: 'green', spot: 1 });
 
-            <g class="${zoneCls(spot, 2)}">
-              <path d="M 230 150 C 340 222, 540 222, 650 150" stroke="var(--status-warn)" stroke-width="3.5" stroke-dasharray="7 5" fill="none"></path>
-              <rect x="320" y="186" width="240" height="40" rx="8" fill="var(--status-warn-soft)" stroke="var(--status-warn)"></rect>
-              <text x="440" y="203" text-anchor="middle" fill="var(--status-warn)" font-size="10.5" font-weight="700">BACKUP • STANDBY (AD 250)</text>
-              <text x="440" y="218" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="var(--font-mono)">ip route 0.0.0.0/0 → .99 (AD 250)</text>
-            </g>
-
-            <g class="${zoneCls(spot, 3)}">
-              <rect x="320" y="112" width="240" height="42" rx="8" fill="var(--bg-panel)" stroke="var(--border-subtle)"></rect>
-              <text x="440" y="129" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="600">Aturan Failover Otomatis:</text>
-              <text x="440" y="144" text-anchor="middle" fill="var(--text-muted)" font-size="9">Utama UP → AD 1 | Utama PUTUS → AD 250</text>
-            </g>
-
-            ${badgeCircle(318, 54, 1, spot, 'var(--status-up)')}
-            ${badgeCircle(308, 206, 2, spot, 'var(--status-warn)')}
-            ${badgeCircle(574, 132, 3, spot, 'var(--accent-primary)')}
-          </svg>
-        `
+          const bkp = createCable3D({ points: [[-3.6, 0.55, -0.35], [0, 2.2, -1.4], [3.8, 1.45, -0.35]], color: 0xf59e0b, radius: 0.055, opacity: 0.7 });
+          api.scene.add(bkp.group);
+          api.addLabel([0, 2.55, -1.4], 'BACKUP • AD 250 (STANDBY)', { color: 'amber', spot: 2 });
+        }
       }
     ]
   },
 
   'mod-4': {
-    title: 'Ilustrasi Cincin Fiber Kota (Ring Metro-E) & OSPF',
+    title: 'Diorama 3D Cincin Fiber Kota (Ring Metro-E OSPF)',
     tabs: [
       {
-        label: 'Normal: Jalur Utara 10G (Cost 10)',
+        label: 'Normal: Highway Utara 10G Aktif',
+        cam: [0, 8.6, 12.6],
+        target: [0, 0.6, 0],
         callouts: [
-          { num: 1, title: 'Topologi Cincin (Ring Fiber)', desc: 'Setiap Sentral POP terhubung ke 2 arah berbeda (Utara & Selatan) agar tidak pernah terisolasi saat 1 kabel kena galian.' },
-          { num: 2, title: 'Jalur Utama 10G (Cost Total = 20)', desc: 'Dengan Reference Bandwidth 100 Gbps, link 10G mendapat Cost 10 — jauh lebih disukai daripada 1G!' },
-          { num: 3, title: 'Jalur Proteksi 1G (Cost Total = 200)', desc: 'Siaga penuh! Selama jalur utara sehat, tidak ada trafik melewati selatan.' }
+          { num: 1, title: '4 Sentral POP Membentuk Cincin', desc: 'Setiap gedung POP memiliki 2 arah fiber sehingga tidak ada satu titik kegagalan tunggal.', focus: [-4.6, 0.6, 0], cam: [-5.6, 4.6, 8.2], radius: 1.5 },
+          { num: 2, title: 'Jalur Utara 10G (OSPF Cost 10)', desc: 'Reference Bandwidth 100G membuat jalur 10G utara lebih unggul daripada 1G selatan.', focus: [0, 0.8, -3.0], cam: [0, 4.4, 5.2], radius: 1.5 },
+          { num: 3, title: 'Jalur Selatan 1G (Cost 100 — Siaga)', desc: 'Menjadi pelindung otomatis saat kabel utara putus terkena proyek galian.', focus: [0, 0.6, 3.0], cam: [0, 4.4, 10.6], radius: 1.5 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 280" role="img" aria-label="Topologi Ring Metro-Ethernet normal melalui jalur utara 10G OSPF Cost 10">
-            <g class="${zoneCls(spot, 2)}">
-              <path d="M 160 140 L 385 68 L 495 68 L 720 140" stroke="var(--status-up)" stroke-width="5" fill="none"></path>
-              <path d="M 160 140 L 385 68 L 495 68 L 720 140" class="illus-flow-line" stroke="#fff" stroke-width="1.6" fill="none"></path>
-              <text x="272" y="84" text-anchor="middle" fill="var(--status-up)" font-size="9.5" font-weight="700">10G • Cost 10</text>
-              <text x="608" y="84" text-anchor="middle" fill="var(--status-up)" font-size="9.5" font-weight="700">10G • Cost 10</text>
-            </g>
+        build(api) {
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.78, accentColor: 0x14b8d4 }), -4.6, 0, 0, 1);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.78, accentColor: 0x22c55e }), 0, 0, -3.0, 2);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.78, accentColor: 0xf59e0b }), 0, 0, 3.0, 3);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.78, accentColor: 0x3b82f6 }), 4.6, 0, 0, 1);
 
-            <g class="${zoneCls(spot, 3)}">
-              <path d="M 160 140 L 385 214 L 495 214 L 720 140" stroke="var(--status-warn)" stroke-width="3" stroke-dasharray="6 5" fill="none"></path>
-              <text x="272" y="200" text-anchor="middle" fill="var(--text-muted)" font-size="9.5">1G • Cost 100</text>
-              <text x="608" y="200" text-anchor="middle" fill="var(--text-muted)" font-size="9.5">1G • Cost 100</text>
-            </g>
+          api.addLabel([-4.6, 2.2, 0], 'PE-ACCESS', { color: 'cyan', spot: 1 });
+          api.addLabel([0, 2.2, -3.0], 'METRO-UTARA (10G)', { sub: 'Cost 10', color: 'green', spot: 2 });
+          api.addLabel([0, 2.2, 3.0], 'METRO-SELATAN (1G)', { sub: 'Cost 100', color: 'amber', spot: 3 });
+          api.addLabel([4.6, 2.2, 0], 'CORE-POP', { color: 'blue', spot: 1 });
 
-            <g class="${zoneCls(spot, 1)}">
-              ${rackIcon(58, 112, 134, 56, 'PE-ACCESS', 'Area 0 Barat', 'var(--accent-primary)', 'var(--accent-primary)')}
-              ${rackIcon(372, 36, 136, 56, 'METRO-UTARA', 'Highway 10G', 'var(--status-up)', 'var(--status-up)')}
-              ${rackIcon(372, 188, 136, 56, 'METRO-SELATAN', 'Proteksi 1G', 'var(--status-warn)', 'var(--status-warn)')}
-              ${rackIcon(688, 112, 134, 56, 'CORE-POP', 'Area 0 Timur', 'var(--accent-primary)', 'var(--accent-primary)')}
-            </g>
+          const n = createCable3D({ points: [[-4.0, 0.8, -0.3], [0, 0.8, -2.7], [4.0, 0.8, -0.3]], color: 0x22c55e, radius: 0.08 });
+          api.scene.add(n.group);
+          attachPacketPulses(api.scene, n.curve, api, { color: 0x4ade80, count: 3, speed: 0.45 });
 
-            <rect x="332" y="122" width="216" height="36" rx="8" fill="var(--status-up-soft)" stroke="var(--status-up)"></rect>
-            <text x="440" y="144" text-anchor="middle" fill="var(--status-up)" font-size="10.2" font-weight="700">&#10003; Aktif Utara: Cost 10+10 = 20</text>
-
-            ${badgeCircle(48, 140, 1, spot, 'var(--accent-primary)')}
-            ${badgeCircle(526, 48, 2, spot, 'var(--status-up)')}
-            ${badgeCircle(526, 214, 3, spot, 'var(--status-warn)')}
-          </svg>
-        `
+          const s = createCable3D({ points: [[-4.0, 0.6, 0.3], [0, 0.6, 2.7], [4.0, 0.6, 0.3]], color: 0xf59e0b, radius: 0.05, opacity: 0.55 });
+          api.scene.add(s.group);
+        }
       },
       {
-        label: 'FO Utara Putus Galian → Auto-Reroute 1G',
+        label: 'FO Utara Putus → Auto-Reroute ke 1G!',
+        cam: [0, 8.6, 12.6],
+        target: [0, 0.6, 0],
         callouts: [
-          { num: 1, title: 'Kabel Fiber Utara Terputus', desc: 'Ekskavator memutus kabel 10G! Link mendadak down/down (Loss of Signal).' },
-          { num: 2, title: 'Berita LSA Menyebar Otomatis', desc: 'Router mendeteksi hilangnya OSPF Hello dan langsung menyebarkan LSA ke seluruh anggota Ring.' },
-          { num: 3, title: 'Trafik Belok ke Selatan 1G', desc: 'Algoritma Dijkstra menghitung jalur baru tanpa campur tangan manusia — layanan tetap hidup!' }
+          { num: 1, title: 'Galian Memutus FO Utara 10G', desc: 'Terlihat parit galian, kerucut oranye, dan beacon merah. LSA Alert langsung menyebar!', focus: [-2.2, 0.2, -1.6], cam: [-2.6, 4.0, 4.6], radius: 1.5 },
+          { num: 2, title: 'Auto-Failover ke Selatan 1G', desc: 'Trafik paket 3D seketika dialihkan lewat Ring Selatan 1G tanpa putus total.', focus: [0, 0.6, 2.8], cam: [0, 4.6, 10.6], radius: 1.5 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 280" role="img" aria-label="Ilustrasi kabel fiber utara putus akibat galian dan trafik OSPF otomatis berpindah ke ring selatan 1G">
-            <g class="${zoneCls(spot, 1)}">
-              <path d="M 160 140 L 385 68" stroke="var(--status-down)" stroke-width="4" stroke-dasharray="6 5" fill="none"></path>
-              <path d="M 495 68 L 720 140" stroke="var(--border-strong)" stroke-width="3" fill="none"></path>
-              <circle cx="272" cy="104" r="16" fill="var(--status-down)"></circle>
-              <text x="272" y="109" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">&times;</text>
-              <rect x="208" y="124" width="128" height="20" rx="4" fill="var(--status-down-soft)" stroke="var(--status-down)"></rect>
-              <text x="272" y="138" text-anchor="middle" fill="var(--status-down)" font-size="9" font-weight="700">PUTUS GALIAN!</text>
-            </g>
+        build(api) {
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.78, accentColor: 0xf59e0b }), -4.6, 0, 0, 1);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.78, accentColor: 0xf43f5e, ledFault: true }), 0, 0, -3.0, 1);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.78, accentColor: 0xf59e0b }), 0, 0, 3.0, 2);
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.78, accentColor: 0x3b82f6 }), 4.6, 0, 0, 2);
 
-            <g class="${zoneCls(spot, 3)}">
-              <path d="M 160 140 L 385 214 L 495 214 L 720 140" stroke="var(--status-warn)" stroke-width="5" fill="none"></path>
-              <path d="M 160 140 L 385 214 L 495 214 L 720 140" class="illus-flow-line" stroke="#07111c" stroke-width="1.6" fill="none"></path>
-              <text x="272" y="202" text-anchor="middle" fill="var(--status-warn)" font-size="9.5" font-weight="700">REROUTE 1G!</text>
-              <text x="608" y="202" text-anchor="middle" fill="var(--status-warn)" font-size="9.5" font-weight="700">Cost 100+100=200</text>
-            </g>
+          const cutTrench = createOutdoorTrench({ length: 2.3, isCut: true, showDemarc: false });
+          cutTrench.position.set(-2.3, 0, -1.5);
+          cutTrench.rotation.y = 0.56;
+          api.scene.add(cutTrench);
 
-            ${rackIcon(58, 112, 134, 56, 'PE-ACCESS', 'Kirim LSA Alert!', 'var(--status-warn)', 'var(--status-warn)')}
-            ${rackIcon(372, 36, 136, 56, 'METRO-UTARA', 'Terputus dari Barat', 'var(--status-down)', 'var(--status-down)')}
-            ${rackIcon(372, 188, 136, 56, 'METRO-SELATAN', 'Jalur Aktif Sementara', 'var(--status-warn)', 'var(--status-warn)')}
-            ${rackIcon(688, 112, 134, 56, 'CORE-POP', 'SPF Hitung Ulang', 'var(--accent-primary)', 'var(--accent-primary)')}
+          api.addLabel([-2.3, 1.5, -1.5], 'PUTUS GALIAN!', { sub: 'LSA Update Sent', color: 'red', spot: 1 });
+          api.addLabel([0, 2.2, 3.0], 'REROUTE 1G AKTIF', { sub: 'Cost 100+100=200', color: 'amber', spot: 2 });
 
-            <g class="${zoneCls(spot, 2)}">
-              <rect x="338" y="122" width="204" height="36" rx="8" fill="var(--accent-primary-soft)" stroke="var(--accent-primary)"></rect>
-              <text x="440" y="144" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">LSA Update → Auto-Failover!</text>
-            </g>
-
-            ${badgeCircle(272, 76, 1, spot, 'var(--status-down)')}
-            ${badgeCircle(556, 140, 2, spot, 'var(--accent-primary)')}
-            ${badgeCircle(526, 218, 3, spot, 'var(--status-warn)')}
-          </svg>
-        `
+          const s = createCable3D({ points: [[-4.0, 0.8, 0.3], [0, 0.8, 2.7], [4.0, 0.8, 0.3]], color: 0xf59e0b, radius: 0.085 });
+          api.scene.add(s.group);
+          attachPacketPulses(api.scene, s.curve, api, { color: 0xfbbf24, count: 3, speed: 0.36 });
+        }
       }
     ]
   },
 
   'mod-5': {
-    title: 'Ilustrasi L2VPN QinQ (Amplop Ganda) vs MPLS L3VPN (Brankas VRF)',
+    title: 'Diorama 3D L2VPN QinQ vs Brankas VRF MPLS L3VPN',
     tabs: [
       {
-        label: 'L2VPN QinQ: Bungkus S-VLAN 2500 & MTU',
+        label: 'L2VPN QinQ: Pipa Kaca S-VLAN 2500',
+        cam: [0, 5.6, 12.6],
+        target: [0, 0.9, 0],
         callouts: [
-          { num: 1, title: 'Frame Asli Pelanggan (C-VLAN 10)', desc: 'Pelanggan mengirim paket IP 1500B dengan tag VLAN 10 miliknya sendiri dari Router CE HQ.' },
-          { num: 2, title: 'Amplop Luar Telco (S-VLAN 2500)', desc: 'Switch Metro Telco membungkus frame (+4 byte = 1504B). Trunk Telco wajib MTU >= 1508 (standar 9216 Jumbo)!' },
-          { num: 3, title: 'TTL Tidak Pernah Turun di Telco!', desc: 'Seluruh switch Metro bekerja di Layer 2 — stiker luar dicopot di ujung Surabaya lalu keluar utuh ke DRC.' }
+          { num: 1, title: 'Gedung HQ → C-VLAN 10 (1500B)', desc: 'Frame pelanggan masuk dari Router CE-HQ menuju switch Metro Telco.', focus: [-4.8, 0.6, 0], cam: [-5.2, 3.2, 6.4], radius: 1.3 },
+          { num: 2, title: 'Pipa Kaca Luar S-VLAN 2500 (+4B)', desc: 'Terlihat jelas pipa kaca transparan S-VLAN 2500 membungkus kabel biru C-VLAN 10 (wajib MTU 9216 Jumbo)!', focus: [0, 0.6, 0], cam: [0, 3.0, 6.2], radius: 1.6 },
+          { num: 3, title: 'Gedung DRC → TTL Tidak Berkurang!', desc: 'Di Surabaya S-VLAN dicopot dan frame keluar utuh ke CE-DRC dengan TTL tetap 63.', focus: [4.8, 0.6, 0], cam: [5.2, 3.2, 6.4], radius: 1.3 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 275" role="img" aria-label="Ilustrasi enkapsulasi ganda L2VPN QinQ C-VLAN 10 di dalam S-VLAN 2500 dengan overhead MTU 4 byte">
-            <!-- Incoming frame -->
-            <g class="${zoneCls(spot, 1)}">
-              ${rackIcon(24, 98, 108, 56, 'CE-HQ (JKT)', 'C-VLAN 10', 'var(--border-strong)', 'var(--accent-mpls)')}
-              <rect x="44" y="182" width="144" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-mpls)" stroke-width="1.6"></rect>
-              <rect x="44" y="182" width="52" height="44" rx="6" fill="var(--accent-mpls-soft)"></rect>
-              <text x="70" y="201" text-anchor="middle" fill="var(--accent-mpls)" font-size="8.8" font-weight="700">C-VLAN</text>
-              <text x="70" y="215" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="var(--font-mono)">10</text>
-              <text x="142" y="201" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">IP 1500B</text>
-              <text x="142" y="216" text-anchor="middle" fill="var(--text-muted)" font-size="8.8" font-family="var(--font-mono)">TTL: 63</text>
-            </g>
+        build(api) {
+          addPicked(api, createBuildingCutaway({ width: 3.1, depth: 3.2, height: 2.2, accentColor: 0x3b82f6 }), -4.9, 0, 0, 1);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, accentColor: 0x3b82f6 }), -4.9, 0.2, 0.2, 1);
+          api.addLabel([-4.9, 2.5, -0.5], 'HQ Jakarta', { sub: 'CE-HQ • C-VLAN 10', color: 'blue', spot: 1 });
 
-            <line x1="132" y1="126" x2="188" y2="126" stroke="var(--accent-mpls)" stroke-width="3.5"></line>
+          addPicked(api, createMetroSwitch3D({ scale: 0.78 }), -2.1, 0.5, 0, 2);
+          api.addLabel([-2.1, 1.5, 0], 'Metro-SW JKT', { sub: 'PUSH S-VLAN 2500', color: 'green', spot: 2 });
 
-            <!-- Spot 2: Wrapped inside S-VLAN 2500 -->
-            <g class="${zoneCls(spot, 2)}">
-              <rect x="188" y="42" width="504" height="196" rx="14" fill="var(--accent-qinq-soft)" opacity="0.55" stroke="var(--accent-qinq)" stroke-width="2" stroke-dasharray="7 4"></rect>
-              <text x="440" y="64" text-anchor="middle" fill="var(--accent-qinq)" font-size="11" font-weight="700">JARINGAN METRO-ETHERNET TELCO (PIPA TRUNK MTU 9216 JUMBO)</text>
-              ${rackIcon(206, 98, 122, 56, 'Metro-SW-JKT', 'PUSH S-VLAN 2500', 'var(--accent-qinq)', 'var(--accent-qinq)')}
-              <line x1="328" y1="126" x2="552" y2="126" stroke="var(--accent-qinq)" stroke-width="5"></line>
-              <line x1="328" y1="126" x2="552" y2="126" class="illus-flow-line" stroke="#07111c" stroke-width="1.6"></line>
-              ${rackIcon(552, 98, 122, 56, 'Metro-SW-SBY', 'POP S-VLAN 2500', 'var(--accent-qinq)', 'var(--accent-qinq)')}
+          addPicked(api, createMetroSwitch3D({ scale: 0.78 }), 2.1, 0.5, 0, 2);
+          api.addLabel([2.1, 1.5, 0], 'Metro-SW SBY', { sub: 'POP S-VLAN 2500', color: 'green', spot: 2 });
 
-              <!-- Double-tagged envelope -->
-              <rect x="306" y="176" width="268" height="50" rx="8" fill="var(--bg-panel)" stroke="var(--accent-qinq)" stroke-width="2.2"></rect>
-              <rect x="306" y="176" width="76" height="50" rx="8" fill="var(--accent-qinq-soft)"></rect>
-              <text x="344" y="198" text-anchor="middle" fill="var(--accent-qinq)" font-size="9" font-weight="700">S-VLAN</text>
-              <text x="344" y="214" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-weight="700" font-family="var(--font-mono)">2500 (+4B)</text>
-              <rect x="388" y="182" width="56" height="38" rx="5" fill="var(--accent-mpls-soft)"></rect>
-              <text x="416" y="199" text-anchor="middle" fill="var(--accent-mpls)" font-size="8.2" font-weight="700">C-VLAN</text>
-              <text x="416" y="212" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-family="var(--font-mono)">10</text>
-              <text x="508" y="198" text-anchor="middle" fill="var(--text-primary)" font-size="9.8" font-weight="700">Total 1504B</text>
-              <text x="508" y="214" text-anchor="middle" fill="var(--status-up)" font-size="8.8" font-family="var(--font-mono)">TTL tetap 63!</text>
-            </g>
+          addPicked(api, createBuildingCutaway({ width: 3.1, depth: 3.2, height: 2.2, accentColor: 0x3b82f6 }), 4.9, 0, 0, 3);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, accentColor: 0x3b82f6 }), 4.9, 0.2, 0.2, 3);
+          api.addLabel([4.9, 2.5, -0.5], 'DRC Surabaya', { sub: 'CE-DRC • TTL tetap 63!', color: 'blue', spot: 3 });
 
-            <!-- Unwrapped outgoing frame -->
-            <line x1="692" y1="126" x2="748" y2="126" stroke="var(--accent-mpls)" stroke-width="3.5"></line>
-            <g class="${zoneCls(spot, 3)}">
-              ${rackIcon(748, 98, 108, 56, 'CE-DRC (SBY)', 'C-VLAN 10', 'var(--border-strong)', 'var(--accent-mpls)')}
-              <rect x="692" y="182" width="144" height="44" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-mpls)" stroke-width="1.6"></rect>
-              <rect x="692" y="182" width="52" height="44" rx="6" fill="var(--accent-mpls-soft)"></rect>
-              <text x="718" y="201" text-anchor="middle" fill="var(--accent-mpls)" font-size="8.8" font-weight="700">C-VLAN</text>
-              <text x="718" y="215" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="var(--font-mono)">10</text>
-              <text x="790" y="201" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">Utuh 1500B</text>
-              <text x="790" y="216" text-anchor="middle" fill="var(--text-muted)" font-size="8.8" font-family="var(--font-mono)">TTL: 63</text>
-            </g>
+          const innerLeft = createCable3D({ points: [[-4.1, 0.45, 0.2], [-2.8, 0.65, 0]], color: 0x3b82f6, radius: 0.06 });
+          api.scene.add(innerLeft.group);
 
-            ${badgeCircle(36, 178, 1, spot, 'var(--accent-mpls)')}
-            ${badgeCircle(296, 172, 2, spot, 'var(--accent-qinq)')}
-            ${badgeCircle(844, 178, 3, spot, 'var(--status-up)')}
-          </svg>
-        `
+          const tunnel = createCable3D({ points: [[-1.6, 0.68, 0], [0, 0.72, 0], [1.6, 0.68, 0]], color: 0x60a5fa, radius: 0.065, outerPipeColor: 0x14b8a6, outerRadius: 0.28 });
+          api.scene.add(tunnel.group);
+          attachPacketPulses(api.scene, tunnel.curve, api, { color: 0x2dd4bf, count: 2, speed: 0.45, radius: 0.14 });
+          api.addLabel([0, 1.45, 0], 'S-VLAN 2500 (MTU 9216)', { sub: 'Membungkus C-VLAN 10 (+4B)', color: 'green', spot: 2 });
+
+          const innerRight = createCable3D({ points: [[2.8, 0.65, 0], [4.1, 0.45, 0.2]], color: 0x3b82f6, radius: 0.06 });
+          api.scene.add(innerRight.group);
+        }
       },
       {
-        label: 'MPLS L3VPN: 2 Brankas VRF di 1 Router PE',
+        label: 'MPLS L3VPN: Chassis PE dengan 2 Brankas VRF',
+        cam: [0, 4.8, 12.2],
+        target: [0, 1.1, 0],
         callouts: [
-          { num: 1, title: 'IP Sama Tidak Pernah Bentrok!', desc: 'Bank A dan Retail B sama-sama memakai 10.10.1.0/24, tetapi disimpan di laci brankas VRF terpisah!' },
-          { num: 2, title: 'Route-Target & Push Label MPLS', desc: 'PE-Jakarta menempel stiker label 1042 untuk Bank A dan label 2042 untuk Retail B sesuai RT masing-masing.' },
-          { num: 3, title: 'P-Core Hanya Menukar Label', desc: 'P-Core menukar 1042→2088 tanpa mengintip IP pelanggan, lalu PE-Surabaya mencopot label ke VRF yang cocok.' }
+          { num: 1, title: '2 Pelanggan Memakai IP Overlap!', desc: 'Bank A dan Retail B sama-sama memakai 10.10.1.0/24 — tetap aman berkat isolasi VRF.', focus: [-5.0, 0.6, 0], cam: [-5.2, 3.0, 7.6], radius: 1.6 },
+          { num: 2, title: 'PE Cutaway: 2 Laci Brankas VRF', desc: 'Intip kaca depan PE-Jakarta! Atas: VRF-BANK-A (Biru, Label 1042). Bawah: VRF-RETAIL-B (Oranye, Label 2042).', focus: [-1.9, 1.1, 0], cam: [-1.9, 2.2, 5.2], radius: 1.2 },
+          { num: 3, title: 'P-Core Swap Label Tanpa Baca IP', desc: 'P-Core hanya menukar 1042→2088 / 2042→2099 lalu PE-Surabaya mengantar ke cabang tepat.', focus: [1.5, 1.1, 0], cam: [1.8, 2.8, 6.4], radius: 1.4 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 280" role="img" aria-label="Ilustrasi dua VRF terpisah di Router PE dengan IP overlap dan pertukaran label MPLS di P-Core">
-            <!-- Left CEs -->
-            <g class="${zoneCls(spot, 1)}">
-              ${rackIcon(20, 48, 126, 56, 'CPE-BANK-HQ', '10.10.1.0/24', 'var(--accent-mpls)', 'var(--accent-mpls)')}
-              ${rackIcon(20, 174, 126, 56, 'CPE-RETAIL-HQ', '10.10.1.0/24!', 'var(--status-warn)', 'var(--status-warn)')}
-              <line x1="146" y1="76" x2="210" y2="76" stroke="var(--accent-mpls)" stroke-width="3.5"></line>
-              <line x1="146" y1="202" x2="210" y2="202" stroke="var(--status-warn)" stroke-width="3.5"></line>
-            </g>
+        build(api) {
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, accentColor: 0x0284c7 }), -5.0, 1.35, -0.6, 1);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, accentColor: 0xd97706 }), -5.0, 0.1, 0.8, 1);
+          api.addLabel([-5.0, 2.4, -0.6], 'BANK-HQ', { sub: '10.10.1.0/24', color: 'blue', spot: 1 });
+          api.addLabel([-5.0, 1.1, 0.8], 'RETAIL-HQ', { sub: '10.10.1.0/24!', color: 'amber', spot: 1 });
 
-            <!-- Spot 2: PE-JKT with 2 VRF cabinets -->
-            <g class="${zoneCls(spot, 2)}">
-              <rect x="210" y="20" width="174" height="238" rx="12" fill="var(--bg-elevated)" stroke="var(--accent-primary)" stroke-width="2"></rect>
-              <text x="297" y="42" text-anchor="middle" fill="var(--accent-primary)" font-size="11" font-weight="700">PE-JAKARTA</text>
-              <rect x="224" y="54" width="146" height="84" rx="8" fill="var(--accent-mpls-soft)" stroke="var(--accent-mpls)" stroke-width="1.6"></rect>
-              <text x="297" y="75" text-anchor="middle" fill="var(--text-primary)" font-size="10.2" font-weight="700">VRF-BANK-A</text>
-              <text x="297" y="92" text-anchor="middle" fill="var(--text-secondary)" font-size="8.8" font-family="var(--font-mono)">RT 65000:101</text>
-              <text x="297" y="110" text-anchor="middle" fill="var(--accent-mpls)" font-size="9.5" font-weight="700" font-family="var(--font-mono)">PUSH Label 1042</text>
+          // Cutaway VRF PE-Jakarta
+          addPicked(api, createCarrierRouterChassis3D({ scale: 1.0, cutawayVrf: true, accentColor: 0x14b8d4 }), -2.1, 0, 0, 2);
+          api.addLabel([-2.1, 2.65, 0], 'PE-JAKARTA', { sub: '2 Brankas VRF Terpisah', color: 'cyan', spot: 2 });
 
-              <line x1="224" y1="149" x2="370" y2="149" stroke="var(--border-strong)" stroke-dasharray="4 3"></line>
+          // P-Core
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.9, accentColor: 0x3b82f6 }), 0.65, 0, 0, 3);
+          api.addLabel([0.65, 2.4, 0], 'P-CORE MPLS', { sub: 'Swap 1042→2088', color: 'blue', spot: 3 });
 
-              <rect x="224" y="160" width="146" height="84" rx="8" fill="var(--status-warn-soft)" stroke="var(--status-warn)" stroke-width="1.6"></rect>
-              <text x="297" y="181" text-anchor="middle" fill="var(--text-primary)" font-size="10.2" font-weight="700">VRF-RETAIL-B</text>
-              <text x="297" y="198" text-anchor="middle" fill="var(--text-secondary)" font-size="8.8" font-family="var(--font-mono)">RT 65000:202</text>
-              <text x="297" y="216" text-anchor="middle" fill="var(--status-warn)" font-size="9.5" font-weight="700" font-family="var(--font-mono)">PUSH Label 2042</text>
-            </g>
+          // PE-Surabaya cutaway VRF
+          addPicked(api, createCarrierRouterChassis3D({ scale: 1.0, cutawayVrf: true, accentColor: 0x14b8d4 }), 3.25, 0, 0, 3);
+          api.addLabel([3.25, 2.65, 0], 'PE-SURABAYA', { sub: 'POP ke VRF Cocok', color: 'cyan', spot: 3 });
 
-            <!-- Spot 3: P-Core & PE-SBY -->
-            <g class="${zoneCls(spot, 3)}">
-              <line x1="384" y1="96" x2="430" y2="132" stroke="var(--accent-mpls)" stroke-width="3.5"></line>
-              <line x1="384" y1="202" x2="430" y2="152" stroke="var(--status-warn)" stroke-width="3.5"></line>
-              <rect x="430" y="92" width="128" height="96" rx="10" fill="var(--bg-elevated)" stroke="var(--accent-mpls)" stroke-width="2"></rect>
-              <text x="494" y="118" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-weight="700">P-CORE MPLS</text>
-              <text x="494" y="138" text-anchor="middle" fill="var(--accent-mpls)" font-size="9" font-family="var(--font-mono)">1042 &#8594; 2088</text>
-              <text x="494" y="155" text-anchor="middle" fill="var(--status-warn)" font-size="9" font-family="var(--font-mono)">2042 &#8594; 2099</text>
-              <text x="494" y="174" text-anchor="middle" fill="var(--text-muted)" font-size="8.4">No IP Lookup!</text>
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.68, accentColor: 0x0284c7 }), 5.6, 1.35, -0.6, 3);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.68, accentColor: 0xd97706 }), 5.6, 0.1, 0.8, 3);
 
-              <line x1="558" y1="132" x2="604" y2="96" stroke="var(--accent-mpls)" stroke-width="3.5"></line>
-              <line x1="558" y1="152" x2="604" y2="202" stroke="var(--status-warn)" stroke-width="3.5"></line>
-            </g>
+          const cBank = createCable3D({ points: [[-4.1, 1.55, -0.4], [-2.1, 1.58, 0.2], [0.65, 1.45, 0.2], [3.25, 1.58, 0.2], [4.9, 1.55, -0.4]], color: 0x38bdf8, radius: 0.055 });
+          api.scene.add(cBank.group);
+          attachPacketPulses(api.scene, cBank.curve, api, { color: 0x7dd3fc, count: 2, speed: 0.4 });
 
-            <rect x="604" y="20" width="124" height="238" rx="12" fill="var(--bg-elevated)" stroke="var(--accent-primary)" stroke-width="2"></rect>
-            <text x="666" y="42" text-anchor="middle" fill="var(--accent-primary)" font-size="10.5" font-weight="700">PE-SURABAYA</text>
-            <rect x="616" y="58" width="100" height="72" rx="7" fill="var(--accent-mpls-soft)" stroke="var(--accent-mpls)"></rect>
-            <text x="666" y="88" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">POP 2088</text>
-            <text x="666" y="106" text-anchor="middle" fill="var(--accent-mpls)" font-size="8.5" font-family="var(--font-mono)">VRF-BANK-A</text>
-            <rect x="616" y="166" width="100" height="72" rx="7" fill="var(--status-warn-soft)" stroke="var(--status-warn)"></rect>
-            <text x="666" y="196" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">POP 2099</text>
-            <text x="666" y="214" text-anchor="middle" fill="var(--status-warn)" font-size="8.5" font-family="var(--font-mono)">VRF-RETAIL-B</text>
-
-            <line x1="728" y1="86" x2="756" y2="86" stroke="var(--accent-mpls)" stroke-width="3"></line>
-            <line x1="728" y1="202" x2="756" y2="202" stroke="var(--status-warn)" stroke-width="3"></line>
-            ${rackIcon(756, 56, 108, 56, 'BANK-SBY', '10.20.1.0/24', 'var(--accent-mpls)', 'var(--accent-mpls)')}
-            ${rackIcon(756, 174, 108, 56, 'RETAIL-SBY', '10.30.1.0/24', 'var(--status-warn)', 'var(--status-warn)')}
-
-            ${badgeCircle(34, 42, 1, spot, 'var(--status-warn)')}
-            ${badgeCircle(297, 16, 2, spot, 'var(--accent-primary)')}
-            ${badgeCircle(494, 78, 3, spot, 'var(--accent-mpls)')}
-          </svg>
-        `
+          const cRet = createCable3D({ points: [[-4.1, 0.35, 0.8], [-2.1, 0.82, 0.2], [0.65, 0.9, 0.2], [3.25, 0.82, 0.2], [4.9, 0.35, 0.8]], color: 0xf59e0b, radius: 0.055 });
+          api.scene.add(cRet.group);
+          attachPacketPulses(api.scene, cRet.curve, api, { color: 0xfcd34d, count: 2, speed: 0.38 });
+        }
       }
     ]
   },
 
   'mod-6': {
-    title: 'Ilustrasi 3 Pipa Service Edge Telco (CDN / IXP / IGW)',
+    title: 'Diorama 3D Ekosistem Edge: CDN Kita, IXP & Kabel Bawah Laut IGW',
     tabs: [
       {
-        label: 'Normal: 3 Pipa Terpisah & Hemat Biaya',
+        label: 'Normal: 3 Pipa Pisah (Hemat & Cepat)',
+        cam: [0, 7.6, 15.2],
+        target: [0.4, 0.5, 0],
         callouts: [
-          { num: 1, title: 'On-Net CDN Lokal Kita (~2 ms)', desc: 'Server cache YouTube/Meta/Akamai ditanam di DC kita sendiri. Super cepat & GRATIS kuota kabel laut!' },
-          { num: 2, title: 'Peering IXP Domestik (~5 ms)', desc: 'Trafik bank, e-commerce, dan ISP lokal Indonesia lewat IIX/OpenIXP tanpa keluar negeri.' },
-          { num: 3, title: 'Kabel Laut Internasional / IGW (22–48 ms)', desc: 'Jalur mahal menuju Tier-1 Singapura (Utama) & Hong Kong (Backup) khusus konten luar negeri.' }
+          { num: 1, title: 'Rak On-Net CDN di DC Kita (~2 ms)', desc: 'YouTube/Akamai/Meta dilayani langsung dari rak cache di Data Center kita tanpa memakan kabel laut!', focus: [1.5, 1.0, -3.2], cam: [1.5, 3.8, 3.8], radius: 1.5 },
+          { num: 2, title: 'Gedung IXP Domestik (~5 ms)', desc: 'Trafik bank & e-commerce lokal Indonesia bertukar rute di IIX / OpenIXP.', focus: [2.2, 0.9, 0], cam: [2.2, 3.6, 6.2], radius: 1.5 },
+          { num: 3, title: 'Laut Transparan & Kabel Bawah Laut IGW', desc: 'Kabel hitam lapis baja menyelam di bawah laut menuju Hub Singapura (22 ms) & Hong Kong (48 ms).', focus: [4.2, -0.2, 2.8], cam: [4.6, 3.6, 9.6], radius: 2.0 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 285" role="img" aria-label="Ilustrasi 3 pipa Service Edge Telco: On-Net CDN lokal, IXP Domestik, dan Kabel Laut Internasional IGW">
-            ${rackIcon(24, 114, 116, 56, 'CPE Corp', '103.90.50.0/24', 'var(--accent-primary)', 'var(--accent-primary)')}
-            <line x1="140" y1="142" x2="188" y2="142" stroke="var(--accent-primary)" stroke-width="3.5"></line>
-            ${rackIcon(188, 108, 134, 68, 'CORE-BACKBONE', 'LP: CDN>IXP>IGW', 'var(--accent-primary)', 'var(--accent-primary)')}
+        build(api) {
+          addPicked(api, createBuildingCutaway({ width: 2.8, depth: 2.8, height: 2.0 }), -5.4, 0, 0, 1);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.65 }), -5.4, 0.18, 0.2, 1);
+          api.addLabel([-5.4, 2.35, -0.4], 'CPE Corp', { color: 'cyan' });
 
-            <!-- Pipe 1: On-Net CDN -->
-            <g class="${zoneCls(spot, 1)}">
-              <path d="M 322 126 C 400 62, 430 62, 495 62" stroke="var(--status-up)" stroke-width="5" fill="none"></path>
-              <path d="M 322 126 C 400 62, 430 62, 495 62" class="illus-flow-line" stroke="#fff" stroke-width="1.6" fill="none"></path>
-              <rect x="495" y="24" width="235" height="72" rx="10" fill="var(--status-up-soft)" stroke="var(--status-up)" stroke-width="2"></rect>
-              <text x="612" y="48" text-anchor="middle" fill="var(--status-up)" font-size="11" font-weight="700">RAK ON-NET CDN LOKAL KITA</text>
-              <text x="612" y="65" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-family="var(--font-mono)">GGC / Akamai / Meta (/24)</text>
-              <text x="612" y="82" text-anchor="middle" fill="var(--text-secondary)" font-size="9">Latency ~2 ms • HEMAT IGW!</text>
-            </g>
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.9, accentColor: 0x14b8d4 }), -2.1, 0, 0, 2);
+          api.addLabel([-2.1, 2.45, 0], 'CORE-BACKBONE', { sub: 'LP: CDN > IXP > IGW', color: 'cyan' });
 
-            <!-- Pipe 2: IXP Domestik -->
-            <g class="${zoneCls(spot, 2)}">
-              <line x1="322" y1="142" x2="495" y2="142" stroke="var(--status-warn)" stroke-width="4"></line>
-              <line x1="322" y1="142" x2="495" y2="142" class="illus-flow-line" stroke="#07111c" stroke-width="1.4"></line>
-              <rect x="495" y="112" width="235" height="60" rx="10" fill="var(--status-warn-soft)" stroke="var(--status-warn)" stroke-width="1.8"></rect>
-              <text x="612" y="137" text-anchor="middle" fill="var(--status-warn)" font-size="11" font-weight="700">PEERING IXP DOMESTIK</text>
-              <text x="612" y="155" text-anchor="middle" fill="var(--text-secondary)" font-size="9.2">IIX / OpenIXP (/16) • ~5 ms</text>
-            </g>
+          // Branch 1: On-Net CDN Data Center Rack (top back)
+          addPicked(api, createServerRack3D({ scale: 0.85, tint: 0x22c55e }), 1.8, 0, -3.0, 1);
+          api.addLabel([1.8, 2.35, -3.0], 'ON-NET CDN KITA', { sub: 'GGC / Akamai • ~2 ms', color: 'green', spot: 1 });
 
-            <!-- Pipe 3: International Submarine IGW -->
-            <g class="${zoneCls(spot, 3)}">
-              <path d="M 322 158 C 400 226, 430 226, 495 226" stroke="var(--accent-mpls)" stroke-width="4.5" fill="none"></path>
-              <path d="M 322 158 C 400 226, 430 226, 495 226" class="illus-flow-line" stroke="#fff" stroke-width="1.5" fill="none"></path>
-              <rect x="495" y="190" width="128" height="70" rx="10" fill="var(--accent-mpls-soft)" stroke="var(--accent-mpls)" stroke-width="1.8"></rect>
-              <text x="559" y="218" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-weight="700">IGW-BORDER</text>
-              <text x="559" y="236" text-anchor="middle" fill="var(--text-muted)" font-size="8.8">0.0.0.0/0</text>
-              <text x="559" y="250" text-anchor="middle" fill="var(--accent-mpls)" font-size="8.2">Kabel Laut</text>
-              <line x1="623" y1="212" x2="682" y2="206" stroke="var(--accent-mpls)" stroke-width="3"></line>
-              <line x1="623" y1="240" x2="682" y2="246" stroke="var(--border-strong)" stroke-width="2" stroke-dasharray="5 4"></line>
-              <rect x="682" y="190" width="174" height="32" rx="6" fill="var(--bg-elevated)" stroke="var(--accent-mpls)"></rect>
-              <text x="769" y="210" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">SG Utama (~22 ms)</text>
-              <rect x="682" y="230" width="174" height="32" rx="6" fill="var(--bg-elevated)" stroke="var(--border-subtle)"></rect>
-              <text x="769" y="250" text-anchor="middle" fill="var(--text-muted)" font-size="9.5">HK Backup (~48 ms)</text>
-            </g>
+          // Branch 2: IXP Domestik (middle)
+          addPicked(api, createServerRack3D({ scale: 0.8, tint: 0xf59e0b }), 2.2, 0, 0, 2);
+          api.addLabel([2.2, 2.25, 0], 'IXP DOMESTIK', { sub: 'IIX / OpenIXP • ~5 ms', color: 'amber', spot: 2 });
 
-            ${badgeCircle(480, 56, 1, spot, 'var(--status-up)')}
-            ${badgeCircle(480, 142, 2, spot, 'var(--status-warn)')}
-            ${badgeCircle(480, 224, 3, spot, 'var(--accent-mpls)')}
-          </svg>
-        `
+          // Branch 3: IGW Landing Station + Translucent Ocean + SG / HK Hubs
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.72, accentColor: 0x3b82f6 }), 1.2, 0, 2.8, 3);
+          api.addLabel([1.2, 2.0, 2.8], 'IGW-BORDER', { sub: 'Landing Station', color: 'blue', spot: 3 });
+
+          const sea = createOceanSeabed({ width: 4.5, depth: 2.8 });
+          sea.position.set(4.1, 0, 2.8);
+          api.scene.add(sea);
+          api.registerPickable(sea, 3);
+
+          addPicked(api, createServerRack3D({ scale: 0.75, tint: 0x38bdf8 }), 6.5, 0, 2.1, 3);
+          api.addLabel([6.5, 2.15, 2.1], 'Singapura (Main)', { sub: '~22 ms', color: 'blue', spot: 3 });
+          addPicked(api, createServerRack3D({ scale: 0.65, tint: 0x94a3b8 }), 6.5, 0, 3.6, 3);
+          api.addLabel([6.5, 1.9, 3.6], 'Hong Kong (Bkp)', { sub: '~48 ms', spot: 3 });
+
+          // Cables
+          const cIn = createCable3D({ points: [[-4.7, 0.4, 0.2], [-2.7, 0.9, 0.2]], color: 0x14b8d4 });
+          api.scene.add(cIn.group);
+
+          const cCdn = createCable3D({ points: [[-1.5, 1.2, -0.2], [0.2, 1.0, -2.0], [1.4, 1.0, -2.8]], color: 0x22c55e, radius: 0.075 });
+          api.scene.add(cCdn.group);
+          attachPacketPulses(api.scene, cCdn.curve, api, { color: 0x4ade80, count: 2, speed: 0.65 });
+
+          const cIxp = createCable3D({ points: [[-1.4, 1.0, 0], [1.8, 1.0, 0]], color: 0xf59e0b, radius: 0.065 });
+          api.scene.add(cIxp.group);
+          attachPacketPulses(api.scene, cIxp.curve, api, { color: 0xfbbf24, count: 2, speed: 0.5 });
+
+          const cIgw = createCable3D({ points: [[-1.5, 0.9, 0.3], [0.8, 0.85, 2.6], [2.4, -0.45, 2.5], [5.8, -0.42, 2.2], [6.2, 0.65, 2.1]], color: 0x38bdf8, radius: 0.07 });
+          api.scene.add(cIgw.group);
+          attachPacketPulses(api.scene, cIgw.curve, api, { color: 0x7dd3fc, count: 2, speed: 0.28 });
+
+          const cHk = createCable3D({ points: [[1.6, 0.75, 3.0], [3.0, -0.45, 3.5], [5.8, -0.42, 3.6], [6.2, 0.55, 3.6]], color: 0x64748b, radius: 0.045, opacity: 0.7 });
+          api.scene.add(cHk.group);
+        }
       },
       {
         label: 'Gangguan CDN Tromboning (Bocor ke SG!)',
+        cam: [0, 7.6, 15.2],
+        target: [0.4, 0.5, 0],
         callouts: [
-          { num: 1, title: 'Sesi BGP On-Net CDN Mati', desc: 'Prefix spesifik /24 dari rak CDN lokal menghilang dari tabel CORE-BACKBONE.' },
-          { num: 2, title: 'Jatuh ke Default Route 0.0.0.0/0', desc: 'Tanpa rute /24, trafik video YouTube ikut tersedot ke pipa IGW Singapura yang mahal!' },
-          { num: 3, title: 'Dampak di Pelanggan & NOC', desc: 'Latency melonjak dari 2 ms menjadi 28 ms & pipa kabel laut penuh sesak (WO-04!).' }
+          { num: 1, title: 'Rak CDN Lokal Mati (BGP Down)', desc: 'Prefix /24 lokal hilang sehingga rak CDN berstatus merah & terputus.', focus: [1.8, 1.0, -3.0], cam: [1.6, 3.8, 3.6], radius: 1.5 },
+          { num: 2, title: 'Video Nyasar Lewat Kabel Bawah Laut!', desc: 'Seluruh trafik streaming jatuh ke default route 0.0.0.0/0 menyelam ke Singapura (28 ms, pipa mahal penuh!).', focus: [3.8, -0.2, 2.6], cam: [4.2, 3.6, 9.4], radius: 1.8 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 275" role="img" aria-label="Ilustrasi CDN Tromboning ketika BGP CDN lokal mati sehingga trafik streaming bocor ke kabel laut Singapura">
-            ${rackIcon(30, 110, 126, 56, 'CPE Pelanggan', 'Streaming Video', 'var(--accent-primary)', 'var(--accent-primary)')}
-            <line x1="156" y1="138" x2="210" y2="138" stroke="var(--status-down)" stroke-width="4"></line>
-            ${rackIcon(210, 102, 150, 72, 'CORE-BACKBONE', 'Tidak ada /24 CDN!', 'var(--status-down)', 'var(--status-down)')}
+        build(api) {
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.9, accentColor: 0xf43f5e, ledFault: true }), -2.1, 0, 0, 1);
+          api.addLabel([-2.1, 2.45, 0], 'CORE-BACKBONE', { sub: 'Tidak ada /24 CDN!', color: 'red', spot: 1 });
 
-            <!-- Dead CDN link -->
-            <g class="${zoneCls(spot, 1)}">
-              <path d="M 360 122 L 505 62" stroke="var(--status-down)" stroke-width="3.5" stroke-dasharray="6 5" fill="none"></path>
-              <circle cx="430" cy="92" r="15" fill="var(--status-down)"></circle>
-              <text x="430" y="97" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">&times;</text>
-              <rect x="505" y="30" width="235" height="62" rx="10" fill="var(--bg-elevated)" stroke="var(--status-down)" stroke-dasharray="5 4"></rect>
-              <text x="622" y="57" text-anchor="middle" fill="var(--status-down)" font-size="10.5" font-weight="700">On-Net CDN Lokal (BGP DOWN)</text>
-              <text x="622" y="75" text-anchor="middle" fill="var(--text-muted)" font-size="9">Tidak bisa menerima trafik</text>
-            </g>
+          addPicked(api, createServerRack3D({ scale: 0.85, fault: true }), 1.8, 0, -3.0, 1);
+          api.addLabel([1.8, 2.35, -3.0], 'CDN LOKAL (BGP DOWN)', { sub: 'Prefix Hilang!', color: 'red', spot: 1 });
 
-            <!-- Leaked red path to SG -->
-            <g class="${zoneCls(spot, 2)}">
-              <path d="M 360 154 C 425 215, 455 215, 505 215" stroke="var(--status-down)" stroke-width="5.5" fill="none"></path>
-              <path d="M 360 154 C 425 215, 455 215, 505 215" class="illus-flow-line" stroke="#fff" stroke-width="1.8" fill="none"></path>
-              <rect x="372" y="218" width="124" height="20" rx="4" fill="var(--status-down-soft)" stroke="var(--status-down)"></rect>
-              <text x="434" y="232" text-anchor="middle" fill="var(--status-down)" font-size="8.8" font-weight="700">FALLBACK 0.0.0.0/0</text>
-            </g>
+          addPicked(api, createCarrierRouterChassis3D({ scale: 0.72, accentColor: 0xf43f5e }), 1.2, 0, 2.8, 2);
+          const sea = createOceanSeabed({ width: 4.5, depth: 2.8 });
+          sea.position.set(4.1, 0, 2.8);
+          api.scene.add(sea);
+          addPicked(api, createServerRack3D({ scale: 0.75, tint: 0xf43f5e }), 6.5, 0, 2.1, 2);
+          api.addLabel([6.5, 2.15, 2.1], 'Singapura (OVERLOAD!)', { sub: '2 ms → 28 ms (WO-04)', color: 'red', spot: 2 });
 
-            <g class="${zoneCls(spot, 3)}">
-              <rect x="505" y="176" width="340" height="72" rx="10" fill="var(--status-down-soft)" stroke="var(--status-down)" stroke-width="2"></rect>
-              <text x="675" y="201" text-anchor="middle" fill="var(--status-down)" font-size="11" font-weight="700">IGW → KABEL LAUT SINGAPURA (OVERLOAD!)</text>
-              <text x="675" y="219" text-anchor="middle" fill="var(--text-primary)" font-size="9.5">Trafik streaming lokal muter ke luar negeri!</text>
-              <text x="675" y="235" text-anchor="middle" fill="var(--text-secondary)" font-size="9">Latency melonjak: 2 ms &rarr; 28 ms (Coba WO-04!)</text>
-            </g>
-
-            ${badgeCircle(488, 60, 1, spot, 'var(--status-down)')}
-            ${badgeCircle(382, 198, 2, spot, 'var(--status-down)')}
-            ${badgeCircle(830, 174, 3, spot, 'var(--status-down)')}
-          </svg>
-        `
+          const leak = createCable3D({ points: [[-1.5, 0.9, 0.3], [0.8, 0.85, 2.6], [2.4, -0.45, 2.5], [5.8, -0.42, 2.2], [6.2, 0.65, 2.1]], color: 0xf43f5e, radius: 0.095 });
+          api.scene.add(leak.group);
+          attachPacketPulses(api.scene, leak.curve, api, { color: 0xfb7185, count: 4, speed: 0.55, radius: 0.14 });
+        }
       }
     ]
   },
 
   'mod-7': {
-    title: 'Ilustrasi Panel Lampu SFP Optik & Tangga Diagnosis NOC',
+    title: '3D Macro Panel Depan SFP Router & Tangga Diagnostik NOC',
     tabs: [
       {
-        label: 'Panel Fisik Router: Lampu SFP Sehat vs LOS',
+        label: 'Macro 3D Lampu SFP: Hijau vs LOS Merah',
+        cam: [0.3, 2.0, 5.2],
+        target: [0.4, 0.5, 0.8],
         callouts: [
-          { num: 1, title: 'Status Sehat (Normal -14.2 dBm)', desc: 'Lampu LINK menyala hijau, LOS padam, dan daya terima RX antara -8 s.d. -20 dBm — lanjut cek Layer 2/3.' },
-          { num: 2, title: 'Kabel FO Putus / Bending (LOS Merah)', desc: 'Jika lampu LOS merah berkedip dan RX di bawah -27 dBm (mis. -38.5 dBm), segera cek patch cord kuning / kirim teknisi FO!' }
+          { num: 1, title: 'SFP Port 1: LINK Hijau (-14.2 dBm)', desc: 'Konektor LC kuning menancap rapat, LED LINK menyala hijau, LOS padam — fisik fiber sehat!', focus: [0.55, 0.5, 1.3], cam: [-0.2, 1.8, 4.0], radius: 0.7 },
+          { num: 2, title: 'SFP Port 2: LOS Merah (-38.5 dBm)', desc: 'Konektor tertarik/kotor atau kabel putus: LED LOS merah menyala, segera periksa fisik Layer 1!', focus: [1.3, 0.5, 1.4], cam: [2.0, 1.8, 4.0], radius: 0.7 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 250" role="img" aria-label="Perbandingan panel depan modul SFP router normal hijau dan gangguan LOS merah">
-            <!-- Healthy SFP Panel -->
-            <g class="${zoneCls(spot, 1)}">
-              <rect x="28" y="34" width="394" height="184" rx="12" fill="var(--bg-elevated)" stroke="var(--status-up)" stroke-width="2"></rect>
-              <rect x="28" y="34" width="394" height="34" rx="12" fill="var(--status-up-soft)"></rect>
-              <text x="225" y="56" text-anchor="middle" fill="var(--status-up)" font-size="12" font-weight="700">&#10003; KONDISI NORMAL (up/up)</text>
-
-              <!-- SFP Cage -->
-              <rect x="64" y="96" width="120" height="70" rx="6" fill="var(--bg-terminal)" stroke="var(--border-strong)" stroke-width="2"></rect>
-              <rect x="82" y="114" width="36" height="34" rx="3" fill="var(--status-warn)" opacity="0.85"></rect>
-              <rect x="128" y="114" width="36" height="34" rx="3" fill="var(--status-warn)" opacity="0.85"></rect>
-              <text x="124" y="185" text-anchor="middle" fill="var(--text-secondary)" font-size="9.5" font-family="var(--font-mono)">SFP Gi0/0 (LC)</text>
-
-              <!-- LEDs & DDM -->
-              <circle cx="222" cy="112" r="7" fill="var(--status-up)"></circle>
-              <text x="238" y="116" fill="var(--text-primary)" font-size="10.5" font-weight="700">LINK: HIJAU</text>
-              <circle cx="222" cy="138" r="7" fill="var(--border-subtle)" stroke="var(--border-strong)"></circle>
-              <text x="238" y="142" fill="var(--text-muted)" font-size="10.5">LOS: MATI</text>
-              <rect x="210" y="158" width="186" height="38" rx="6" fill="var(--status-up-soft)" stroke="var(--status-up)"></rect>
-              <text x="303" y="175" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="var(--font-mono)" font-weight="700">RX Power: -14.2 dBm</text>
-              <text x="303" y="189" text-anchor="middle" fill="var(--status-up)" font-size="8.8">Normal (-8 s.d. -20 dBm)</text>
-            </g>
-
-            <!-- Faulty SFP Panel -->
-            <g class="${zoneCls(spot, 2)}">
-              <rect x="458" y="34" width="394" height="184" rx="12" fill="var(--bg-elevated)" stroke="var(--status-down)" stroke-width="2"></rect>
-              <rect x="458" y="34" width="394" height="34" rx="12" fill="var(--status-down-soft)"></rect>
-              <text x="655" y="56" text-anchor="middle" fill="var(--status-down)" font-size="12" font-weight="700">&#9888; GANGGUAN FISIK (down/down)</text>
-
-              <!-- SFP Cage -->
-              <rect x="494" y="96" width="120" height="70" rx="6" fill="var(--bg-terminal)" stroke="var(--status-down)" stroke-width="2"></rect>
-              <rect x="512" y="114" width="36" height="34" rx="3" fill="var(--status-warn)" opacity="0.4"></rect>
-              <rect x="558" y="114" width="36" height="34" rx="3" fill="var(--status-warn)" opacity="0.4"></rect>
-              <text x="554" y="185" text-anchor="middle" fill="var(--status-down)" font-size="9.5" font-family="var(--font-mono)">NO SIGNAL (LOS)</text>
-
-              <!-- LEDs & DDM -->
-              <circle cx="652" cy="112" r="7" fill="var(--border-subtle)" stroke="var(--border-strong)"></circle>
-              <text x="668" y="116" fill="var(--text-muted)" font-size="10.5">LINK: MATI</text>
-              <circle cx="652" cy="138" r="7" fill="var(--status-down)"></circle>
-              <text x="668" y="142" fill="var(--status-down)" font-size="10.5" font-weight="700">LOS: MERAH KEDIP</text>
-              <rect x="640" y="158" width="186" height="38" rx="6" fill="var(--status-down-soft)" stroke="var(--status-down)"></rect>
-              <text x="733" y="175" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="var(--font-mono)" font-weight="700">RX Power: -38.5 dBm</text>
-              <text x="733" y="189" text-anchor="middle" fill="var(--status-down)" font-size="8.8">Cek kabel FO / konektor!</text>
-            </g>
-
-            ${badgeCircle(44, 50, 1, spot, 'var(--status-up)')}
-            ${badgeCircle(474, 50, 2, spot, 'var(--status-down)')}
-          </svg>
-        `
+        build(api) {
+          addPicked(api, createDisplayPedestal(4.6, 0.2, 2.6, 0x1e293b), 0, -0.1, 0, 1);
+          const r = createEnterpriseRouter3D({ scale: 1.8, rj45Count: 4, sfpCount: 2, ledFaultIndex: 1, plugBlueOn: 0, plugYellowOn: 0 });
+          addPicked(api, r, 0, 0.1, 0, 1);
+          api.addLabel([0.65, 1.35, 1.4], 'SFP 1: LINK HIJAU', { sub: '-14.2 dBm (Sehat)', color: 'green', spot: 1 });
+          api.addLabel([1.65, 1.15, 1.75], 'SFP 2: LOS MERAH', { sub: '-38.5 dBm (Cabut/Putus)', color: 'red', spot: 2 });
+        }
       },
       {
-        label: '4 Anak Tangga Diagnosis NOC (L1 → BGP)',
+        label: 'Tangga 3D Diagnostik NOC (L1 → L4)',
+        cam: [0, 5.4, 12.2],
+        target: [0, 1.2, 0],
         callouts: [
-          { num: 1, title: 'Tangga 1: Fisik (Layer 1)', desc: 'Pastikan status interface up/up dan redaman SFP normal sebelum menyalahkan konfigurasi routing!' },
-          { num: 2, title: 'Tangga 2: Demarkasi (Layer 2)', desc: 'Cek C-VLAN/S-VLAN QinQ, MAC address terpelajari, dan ping size 1500 df-bit untuk isu MTU.' },
-          { num: 3, title: 'Tangga 3: IP & Routing (Layer 3)', desc: 'Ping IP P2P /30 dulu, lalu cek show ip route di kedua arah (forward & return path).' },
-          { num: 4, title: 'Tangga 4: OSPF / BGP / CDN', desc: 'Pastikan OSPF Full, BGP Established, Route-Target VRF cocok, serta cek arah pipa CDN vs IGW.' }
+          { num: 1, title: 'Tangga 1: Fisik SFP & Optik (L1)', desc: 'Cek port up/up & redaman dBm pada router sebelum mengecek routing.', focus: [-4.2, 0.6, 0], cam: [-4.2, 2.5, 5.8], radius: 1.2 },
+          { num: 2, title: 'Tangga 2: Metro-SW VLAN & MTU (L2)', desc: 'Cek S-VLAN QinQ & uji ping df-bit 1500 byte.', focus: [-1.4, 1.2, 0], cam: [-1.4, 3.0, 5.8], radius: 1.2 },
+          { num: 3, title: 'Tangga 3: Router CE–PE & Rute Balik (L3)', desc: 'Uji ping IP /30 terlebih dulu lalu pastikan rute pergi & balik lengkap.', focus: [1.4, 1.8, 0], cam: [1.4, 3.6, 5.8], radius: 1.2 },
+          { num: 4, title: 'Tangga 4: OSPF / BGP / Pipa CDN', desc: 'Pastikan OSPF Full, BGP Established, VRF RT cocok, dan tidak terjadi CDN Tromboning.', focus: [4.2, 2.4, 0], cam: [4.2, 4.2, 6.2], radius: 1.3 }
         ],
-        renderSvg: (spot) => `
-          <svg class="illus-svg" viewBox="0 0 880 250" role="img" aria-label="Empat anak tangga diagnosis sistematis NOC dari Layer 1 fisik hingga BGP dan policy CDN">
-            <g class="${zoneCls(spot, 1)}">
-              <rect x="30" y="148" width="186" height="72" rx="10" fill="var(--status-down-soft)" stroke="var(--status-down)" stroke-width="2"></rect>
-              <text x="123" y="176" text-anchor="middle" fill="var(--status-down)" font-size="11" font-weight="700">1. LAYER 1 (FISIK)</text>
-              <text x="123" y="196" text-anchor="middle" fill="var(--text-primary)" font-size="9.5">up/up? RX dBm aman?</text>
-            </g>
+        build(api) {
+          addPicked(api, createDisplayPedestal(2.3, 0.55, 2.2, 0x991b1b), -4.2, 0, 0, 1);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, ledFaultIndex: 1 }), -4.2, 0.55, 0, 1);
+          api.addLabel([-4.2, 1.85, 0], '1. FISIK (L1)', { sub: 'SFP / dBm', color: 'red', spot: 1 });
 
-            <path d="M 216 170 L 238 148" stroke="var(--border-strong)" stroke-width="2.5"></path>
+          addPicked(api, createDisplayPedestal(2.3, 1.15, 2.2, 0x0f766e), -1.4, 0, 0, 2);
+          addPicked(api, createMetroSwitch3D({ scale: 0.7 }), -1.4, 1.15, 0, 2);
+          api.addLabel([-1.4, 2.45, 0], '2. VLAN / MTU', { sub: 'QinQ 1508+', color: 'green', spot: 2 });
 
-            <g class="${zoneCls(spot, 2)}">
-              <rect x="238" y="112" width="186" height="72" rx="10" fill="var(--accent-qinq-soft)" stroke="var(--accent-qinq)" stroke-width="2"></rect>
-              <text x="331" y="140" text-anchor="middle" fill="var(--accent-qinq)" font-size="11" font-weight="700">2. LAYER 2 (VLAN)</text>
-              <text x="331" y="160" text-anchor="middle" fill="var(--text-primary)" font-size="9.5">QinQ? MAC? MTU 1500?</text>
-            </g>
+          addPicked(api, createDisplayPedestal(2.3, 1.75, 2.2, 0x0369a1), 1.4, 0, 0, 3);
+          addPicked(api, createEnterpriseRouter3D({ scale: 0.72, plugBlueOn: 0, plugYellowOn: 0 }), 1.4, 1.75, 0, 3);
+          api.addLabel([1.4, 3.05, 0], '3. IP / RIB', { sub: 'Ping /30 & Balik', color: 'cyan', spot: 3 });
 
-            <path d="M 424 134 L 446 112" stroke="var(--border-strong)" stroke-width="2.5"></path>
-
-            <g class="${zoneCls(spot, 3)}">
-              <rect x="446" y="76" width="186" height="72" rx="10" fill="var(--accent-primary-soft)" stroke="var(--accent-primary)" stroke-width="2"></rect>
-              <text x="539" y="104" text-anchor="middle" fill="var(--accent-primary)" font-size="11" font-weight="700">3. LAYER 3 (IP/RIB)</text>
-              <text x="539" y="124" text-anchor="middle" fill="var(--text-primary)" font-size="9.5">Ping /30 &amp; rute balik?</text>
-            </g>
-
-            <path d="M 632 98 L 654 76" stroke="var(--border-strong)" stroke-width="2.5"></path>
-
-            <g class="${zoneCls(spot, 4)}">
-              <rect x="654" y="40" width="194" height="72" rx="10" fill="var(--status-up-soft)" stroke="var(--status-up)" stroke-width="2"></rect>
-              <text x="751" y="68" text-anchor="middle" fill="var(--status-up)" font-size="11" font-weight="700">4. OSPF / BGP / EDGE</text>
-              <text x="751" y="88" text-anchor="middle" fill="var(--text-primary)" font-size="9.5">Full? VRF RT? Pipa CDN?</text>
-            </g>
-
-            ${badgeCircle(46, 148, 1, spot, 'var(--status-down)')}
-            ${badgeCircle(254, 112, 2, spot, 'var(--accent-qinq)')}
-            ${badgeCircle(462, 76, 3, spot, 'var(--accent-primary)')}
-            ${badgeCircle(670, 40, 4, spot, 'var(--status-up)')}
-          </svg>
-        `
+          addPicked(api, createDisplayPedestal(2.3, 2.35, 2.2, 0x15803d), 4.2, 0, 0, 4);
+          addPicked(api, createServerRack3D({ scale: 0.55, tint: 0x22c55e }), 4.2, 2.35, 0, 4);
+          api.addLabel([4.2, 4.1, 0], '4. BGP / CDN', { sub: 'Full / No Leak', color: 'green', spot: 4 });
+        }
       }
     ]
   }
 };
 
 export function renderModuleIllustration(mountEl, moduleId, ctx) {
-  const def = ILLUSTRATIONS[moduleId];
+  const def = SCENES_3D[moduleId];
   if (!mountEl || !def) return;
 
   if (!ctx.illustrationState) ctx.illustrationState = {};
@@ -872,7 +590,7 @@ export function renderModuleIllustration(mountEl, moduleId, ctx) {
     <section class="illus-card" aria-label="${esc(def.title)}">
       <div class="illus-header">
         <div>
-          <span class="illus-kicker">Visualisasi Konsep &amp; Kabel Lapangan</span>
+          <span class="illus-kicker">Diorama 3D Interaktif &amp; Hardware Nyata</span>
           <h3 class="illus-title">${esc(def.title)}</h3>
         </div>
         <div class="illus-tabs" role="tablist">
@@ -889,9 +607,7 @@ export function renderModuleIllustration(mountEl, moduleId, ctx) {
         </div>
       </div>
 
-      <div class="illus-stage">
-        ${activeTab.renderSvg(st.spot)}
-      </div>
+      <div id="illus-stage-mount-${moduleId}" class="illus-stage" style="padding:0"></div>
 
       <div class="illus-legend-grid" role="list">
         ${activeTab.callouts.map((c) => `
@@ -910,10 +626,37 @@ export function renderModuleIllustration(mountEl, moduleId, ctx) {
       </div>
 
       <div class="illus-focus-note">
-        <strong>Sorotan Bagian ${activeCallout.num}:</strong> ${esc(activeCallout.desc)}
+        <strong>Fokus Bagian ${activeCallout.num}:</strong> ${esc(activeCallout.desc)}
       </div>
     </section>
   `;
+
+  const stageMount = mountEl.querySelector(`#illus-stage-mount-${moduleId}`);
+  const stage = mountStage3D(stageMount, {
+    height: 360,
+    cameraPos: activeTab.cam,
+    targetPos: activeTab.target,
+    autoRotate: false,
+    buildScene: (api) => activeTab.build(api),
+    onSelectObject: (spotNum) => {
+      const targetCallout = activeTab.callouts.find((c) => c.num === spotNum);
+      if (!targetCallout) return;
+      st.spot = spotNum;
+      updateActiveCalloutUI(mountEl, activeTab, st.spot, stage);
+    }
+  });
+
+  function updateActiveCalloutUI(root, tabDef, spotNum, stg) {
+    const c = tabDef.callouts.find((x) => x.num === spotNum);
+    if (!c) return;
+    root.querySelectorAll('.illus-legend-item').forEach((el) => {
+      el.classList.toggle('is-active', Number(el.dataset.spotNum) === spotNum);
+    });
+    const note = root.querySelector('.illus-focus-note');
+    if (note) note.innerHTML = `<strong>Fokus Bagian ${c.num}:</strong> ${esc(c.desc)}`;
+    stg.setHighlight(c.focus, c.radius || 1.2);
+    stg.flyTo(c.cam, c.focus);
+  }
 
   mountEl.querySelectorAll('.illus-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -926,14 +669,9 @@ export function renderModuleIllustration(mountEl, moduleId, ctx) {
   mountEl.querySelectorAll('[data-spot-num]').forEach((btn) => {
     btn.addEventListener('click', () => {
       st.spot = Number(btn.dataset.spotNum);
-      renderModuleIllustration(mountEl, moduleId, ctx);
+      updateActiveCalloutUI(mountEl, activeTab, st.spot, stage);
     });
   });
 
-  mountEl.querySelectorAll('.illus-badge').forEach((badge) => {
-    badge.addEventListener('click', () => {
-      st.spot = Number(badge.dataset.spot);
-      renderModuleIllustration(mountEl, moduleId, ctx);
-    });
-  });
+  stage.setHighlight(activeCallout.focus, activeCallout.radius || 1.2);
 }
