@@ -146,5 +146,31 @@ export const EXAM_QUESTIONS = [
     options: ['Outbound: Local-Pref lebih tinggi di Primary | Inbound: AS-Path Prepend lebih panjang di Backup', 'Outbound: AS-Path Prepend | Inbound: VLAN ID', 'Keduanya cukup pakai STP Priority', 'Keduanya cukup pakai Static AD 1'],
     correct: 0,
     explanation: 'Local Preference mengendalikan jalur outbound di dalam AS kita (lebih tinggi menang), sedangkan AS-Path Prepend diumumkan ke luar untuk membuat jalur Backup terlihat lebih panjang bagi upstream.'
+  },
+  {
+    id: 'ex-19',
+    domain: 'SD-WAN & Anti-DDoS',
+    question: 'Cabang retail memakai SD-WAN dengan underlay MPLS dan Broadband IPsec. Port MPLS masih up/up tetapi mengalami brownout (packet loss 8%, jitter 65 ms). Apa kelebihan SD-WAN, dan penyesuaian MTU apa yang wajib diperhatikan pada tunnel IPsec?',
+    options: [
+      'SD-WAN memindahkan aplikasi VoIP/ERP otomatis ke link sehat berdasar SLA probe; wajib sesuaikan MTU / TCP MSS clamping karena overhead IPsec (~50–73 byte)',
+      'SD-WAN menunggu port MPLS down/down; MTU IPsec dinaikkan menjadi 9216 di internet publik',
+      'SD-WAN mengganti IP privat cabang otomatis tanpa tunnel',
+      'SD-WAN mematikan fitur routing BGP di semua perangkat'
+    ],
+    correct: 0,
+    explanation: 'SD-WAN secara proaktif mengukur latency/loss/jitter (bukan sekadar link up/down) sehingga bisa merespons brownout dalam hitungan detik. Karena enkapsulasi IPsec menambah header ~50–73 byte, TCP MSS clamping mencegah paket besar macet.'
+  },
+  {
+    id: 'ex-20',
+    domain: 'SD-WAN & Anti-DDoS',
+    question: 'Sebuah server e-commerce pelanggan Leased Line 200 Mbps diserang UDP flood 8 Gbps. Manakah perbedaan utama antara mitigasi BGP RTBH dan Anti-DDoS Scrubbing (Clean Pipe)?',
+    options: [
+      'RTBH membuang semua trafik ke IP korban (link selamat tapi layanan korban mati), sedangkan Scrubbing menyaring di pusat mitigasi lalu mengirim trafik bersih via GRE agar layanan tetap hidup',
+      'RTBH menyaring trafik per aplikasi L7, sedangkan Scrubbing hanya menutup port BGP',
+      'Keduanya bekerja di firewall pelanggan setelah kabel 200 Mbps penuh',
+      'Scrubbing memutus koneksi MPLS cabang selamanya'
+    ],
+    correct: 0,
+    explanation: 'RTBH (community blackhole) adalah tindakan darurat untuk menyelamatkan backbone ISP tetapi mengorbankan reachability IP korban. Scrubbing mengalihkan trafik via BGP ke Scrubbing Center lalu mengembalikan trafik bersih via tunnel GRE sehingga layanan tetap online.'
   }
 ];

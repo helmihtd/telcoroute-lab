@@ -222,6 +222,8 @@ a {
   padding: 14px;
   position: sticky;
   top: 84px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
 }
 
 .roadmap-article {

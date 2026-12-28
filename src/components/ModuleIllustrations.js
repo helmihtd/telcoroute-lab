@@ -16,7 +16,7 @@ import {
 } from '../three/hardwareModels.js';
 
 /**
- * 14 Interactive 3D Diorama Scenes (2 tabs per module across all 7 modules).
+ * Interactive 3D Diorama Scenes (2+ tabs per module across all 8 modules).
  * Learners can orbit 360°, zoom into actual RJ45/SFP router ports, click hardware
  * devices or numbered callouts to smoothly fly the camera inside cutaway buildings.
  */
@@ -34,6 +34,106 @@ function addPicked(api, obj, x, y, z, spotNum, rotY = 0) {
   api.scene.add(obj);
   if (spotNum != null) api.registerPickable(obj, spotNum);
   return obj;
+}
+
+/* ---------- Modul 8: SD-WAN & Anti-DDoS ---------- */
+function buildSdwan(api, fail) {
+  // Cabang A (atas) & Cabang B (bawah) di kiri
+  addPicked(api, createBuildingCutaway({ width: 2.8, depth: 2.4, height: 1.9, accentColor: 0x14b8d4 }), -5.6, 0, -2.4, 1);
+  addPicked(api, createEnterpriseRouter3D({ scale: 0.62, plugBlueOn: 0, plugYellowOn: 0 }), -5.6, 0.18, -2.3, 1);
+  api.addLabel([-5.6, 2.25, -2.4], 'CABANG A', { sub: 'Edge SD-WAN', color: 'cyan', spot: 1 });
+  addPicked(api, createBuildingCutaway({ width: 2.8, depth: 2.4, height: 1.9, accentColor: 0x14b8d4 }), -5.6, 0, 2.4, 1);
+  addPicked(api, createEnterpriseRouter3D({ scale: 0.62, plugBlueOn: 0, plugYellowOn: 0 }), -5.6, 0.18, 2.5, 1);
+  api.addLabel([-5.6, 2.25, 2.4], 'CABANG B', { sub: 'Edge SD-WAN', color: 'cyan', spot: 1 });
+
+  // Underlay 1: MPLS (kiri-atas), Underlay 2: Internet broadband (tengah-bawah)
+  addPicked(api, createCarrierRouterChassis3D({ scale: 0.72, accentColor: fail ? 0xf43f5e : 0x14b8d4, ledFault: fail }), -1.3, 0, -2.6, 2);
+  api.addLabel([-1.3, 2.1, -2.6], fail ? 'UNDERLAY MPLS: BROWNOUT' : 'UNDERLAY MPLS', { sub: fail ? 'Loss 8% • Jitter tinggi' : 'Stabil • SLA Telco', color: fail ? 'red' : 'cyan', spot: 2 });
+  addPicked(api, createServerRack3D({ scale: 0.72, tint: 0xf59e0b }), -0.6, 0, 2.5, 2);
+  api.addLabel([-0.6, 2.15, 2.5], 'UNDERLAY INTERNET', { sub: 'Broadband murah • Best-effort', color: 'amber', spot: 2 });
+
+  // Controller digeser ke kanan-atas agar label tidak menumpuk
+  addPicked(api, createServerRack3D({ scale: 0.7, tint: 0x38bdf8 }), 1.5, 0, -2.2, 3);
+  api.addLabel([1.5, 2.25, -2.2], 'SD-WAN CONTROLLER', { sub: 'Satu dasbor • Zero-Touch', color: 'blue', spot: 3 });
+
+  // HQ kanan
+  addPicked(api, createBuildingCutaway({ width: 3.2, depth: 3.0, height: 2.1, accentColor: 0x22c55e }), 5.8, 0, 0, 4);
+  addPicked(api, createEnterpriseRouter3D({ scale: 0.7, plugBlueOn: 0, plugYellowOn: 0 }), 5.5, 0.18, 0.2, 4);
+  addPicked(api, createServerRack3D({ scale: 0.7, tint: 0x22c55e }), 6.8, 0, -0.5, 4);
+  api.addLabel([5.8, 2.5, 0], 'KANTOR PUSAT / HUB', { sub: 'DC + Edge Hub', color: 'green', spot: 4 });
+
+  const mk = (pts, color, opts = {}) => {
+    const c = createCable3D({ points: pts, color, radius: 0.06, ...opts });
+    api.scene.add(c.group);
+    return c;
+  };
+  // Overlay tunnel (pipa tembus pandang) di atas tiap underlay
+  const aMplsIn = mk([[-4.9, 0.5, -2.3], [-3.1, 0.9, -2.5], [-2.0, 0.9, -2.6]], fail ? 0xf43f5e : 0x14b8d4, { outerPipeColor: 0x38bdf8, opacity: fail ? 0.6 : 1 });
+  const mplsOut = mk([[-0.6, 0.9, -2.6], [2.4, 0.85, -1.2], [4.9, 0.6, -0.2]], fail ? 0xf43f5e : 0x14b8d4, { outerPipeColor: 0x38bdf8, opacity: fail ? 0.6 : 1 });
+  const bNetIn = mk([[-4.9, 0.5, 2.5], [-2.8, 0.9, 2.5], [-1.3, 0.9, 2.5]], 0xf59e0b, { outerPipeColor: 0x38bdf8 });
+  const netOut = mk([[0.1, 0.9, 2.5], [2.6, 0.8, 1.2], [4.9, 0.6, 0.4]], 0xf59e0b, { outerPipeColor: 0x38bdf8 });
+  const aNet = mk([[-4.9, 0.4, -1.9], [-2.8, 0.5, 0.3], [-1.2, 0.8, 2.2]], 0xf59e0b, { radius: 0.04, opacity: 0.8 });
+  const ctl = mk([[-0.5, 1.2, -2.4], [0.8, 1.2, -2.2]], 0x38bdf8, { radius: 0.035, opacity: 0.8 });
+  const ctlHub = mk([[2.1, 1.15, -2.0], [3.8, 0.95, -0.9], [5.1, 0.75, -0.2]], 0x38bdf8, { radius: 0.032, opacity: 0.7 });
+
+  if (!fail) {
+    attachPacketPulses(api.scene, aMplsIn.curve, api, { color: 0x67e8f9, count: 2, speed: 0.4 });
+    attachPacketPulses(api.scene, mplsOut.curve, api, { color: 0x67e8f9, count: 2, speed: 0.4 });
+    attachPacketPulses(api.scene, bNetIn.curve, api, { color: 0xfbbf24, count: 2, speed: 0.4 });
+    attachPacketPulses(api.scene, netOut.curve, api, { color: 0xfbbf24, count: 2, speed: 0.4 });
+  } else {
+    // Brownout: sedikit paket di MPLS (lambat), suara/video pindah ke Internet (banyak, hijau)
+    attachPacketPulses(api.scene, aMplsIn.curve, api, { color: 0xfb7185, count: 1, speed: 0.12 });
+    attachPacketPulses(api.scene, aNet.curve, api, { color: 0x4ade80, count: 3, speed: 0.5, radius: 0.15 });
+    attachPacketPulses(api.scene, netOut.curve, api, { color: 0x4ade80, count: 4, speed: 0.55, radius: 0.15 });
+  }
+  attachPacketPulses(api.scene, ctl.curve, api, { color: 0x7dd3fc, count: 1, speed: 0.6, radius: 0.08 });
+  attachPacketPulses(api.scene, ctlHub.curve, api, { color: 0x7dd3fc, count: 1, speed: 0.5, radius: 0.07 });
+}
+
+function buildDdos(api, protectedMode) {
+  // Botnet di kiri
+  [-2.7, 0, 2.7].forEach((z) => {
+    addPicked(api, createServerRack3D({ scale: 0.6, tint: 0xf43f5e }), -6.4, 0, z, 1);
+  });
+  api.addLabel([-6.4, 2.0, 0], 'BOTNET', { sub: 'Ribuan CCTV/PC terinfeksi', color: 'red', spot: 1 });
+
+  // Router edge ISP
+  addPicked(api, createCarrierRouterChassis3D({ scale: 0.85, accentColor: protectedMode ? 0x14b8d4 : 0xf43f5e, ledFault: !protectedMode }), -2.2, 0, 0, 2);
+  api.addLabel([-2.2, 2.4, 0], 'ROUTER EDGE ISP', { sub: protectedMode ? 'NetFlow: deteksi serangan' : 'Link menuju pelanggan penuh', color: protectedMode ? 'cyan' : 'red', spot: 2 });
+
+  // Pelanggan kanan
+  addPicked(api, createBuildingCutaway({ width: 3.0, depth: 2.8, height: 2.0, accentColor: protectedMode ? 0x22c55e : 0xf43f5e }), 5.8, 0, 0, 4);
+  addPicked(api, createEnterpriseRouter3D({ scale: 0.68, ledFaultIndex: protectedMode ? undefined : 0, plugBlueOn: 0, plugYellowOn: 0 }), 5.5, 0.18, 0.3, 4);
+  addPicked(api, createServerRack3D({ scale: 0.7, tint: 0x22c55e, fault: !protectedMode }), 6.8, 0, -0.5, 4);
+  api.addLabel([5.8, 2.45, 0], protectedMode ? 'PELANGGAN: ONLINE' : 'PELANGGAN: DOWN', { sub: protectedMode ? 'Hanya trafik bersih' : 'Kabel 200 Mbps terjenuhkan', color: protectedMode ? 'green' : 'red', spot: 4 });
+
+  // Serangan: bot -> edge
+  [-2.7, 0, 2.7].forEach((z, i) => {
+    const a = createCable3D({ points: [[-5.8, 0.8, z], [-4.0, 0.9, z * 0.5], [-2.9, 1.0, 0.1]], color: 0xf43f5e, radius: 0.07 });
+    api.scene.add(a.group);
+    attachPacketPulses(api.scene, a.curve, api, { color: 0xfb7185, count: 4, speed: 0.6 + i * 0.05, radius: 0.1 });
+  });
+
+  if (!protectedMode) {
+    const jam = createCable3D({ points: [[-1.5, 1.0, 0], [2.0, 0.9, 0], [4.9, 0.6, 0.2]], color: 0xf43f5e, radius: 0.11 });
+    api.scene.add(jam.group);
+    attachPacketPulses(api.scene, jam.curve, api, { color: 0xfb7185, count: 6, speed: 0.7, radius: 0.13 });
+  } else {
+    // Scrubbing center di atas-tengah
+    addPicked(api, createCarrierRouterChassis3D({ scale: 0.75, accentColor: 0x3b82f6 }), 1.6, 0, -3.0, 3);
+    addPicked(api, createServerRack3D({ scale: 0.7, tint: 0x3b82f6 }), 3.1, 0, -3.1, 3);
+    api.addLabel([2.3, 2.2, -3.0], 'SCRUBBING CENTER', { sub: 'Buang serangan • Teruskan bersih', color: 'blue', spot: 3 });
+
+    const divert = createCable3D({ points: [[-1.5, 1.2, -0.3], [-0.2, 1.2, -1.8], [1.0, 1.0, -2.8]], color: 0xf43f5e, radius: 0.08 });
+    api.scene.add(divert.group);
+    attachPacketPulses(api.scene, divert.curve, api, { color: 0xfb7185, count: 5, speed: 0.55, radius: 0.12 });
+
+    const clean = createCable3D({ points: [[3.4, 1.0, -2.6], [4.2, 0.9, -1.4], [4.9, 0.6, -0.1]], color: 0x22c55e, radius: 0.06, outerPipeColor: 0x4ade80 });
+    api.scene.add(clean.group);
+    attachPacketPulses(api.scene, clean.curve, api, { color: 0x4ade80, count: 2, speed: 0.4 });
+    api.addLabel([4.3, 1.5, -1.5], 'CLEAN PIPE (GRE)', { sub: 'Trafik sah', color: 'green' });
+  }
 }
 
 const SCENES_3D = {
@@ -571,6 +671,59 @@ const SCENES_3D = {
           addPicked(api, createServerRack3D({ scale: 0.55, tint: 0x22c55e }), 4.2, 2.35, 0, 4);
           api.addLabel([4.2, 4.1, 0], '4. BGP / CDN', { sub: 'Full / No Leak', color: 'green', spot: 4 });
         }
+      }
+    ]
+  },
+
+  'mod-8': {
+    title: 'Diorama 3D Produk B2B: SD-WAN Multi-Link & Perisai Anti-DDoS',
+    tabs: [
+      {
+        label: 'SD-WAN: Hibrida MPLS + Internet',
+        cam: [0, 8.4, 15.6],
+        target: [0, 0.6, 0],
+        callouts: [
+          { num: 1, title: 'Edge SD-WAN di Tiap Cabang', desc: 'Perangkat edge membangun tunnel ke pusat lewat DUA link sekaligus (MPLS + broadband) dan mengukur loss, latency, jitter secara terus-menerus.', focus: [-5.6, 0.5, 0], cam: [-4.2, 6.0, 9.0], radius: 3.0 },
+          { num: 2, title: 'Dua Underlay: MPLS & Internet', desc: 'MPLS (cyan) stabil untuk trafik kritis, broadband (kuning) murah untuk trafik biasa. Pipa transparan biru = overlay tunnel terenkripsi.', focus: [-1.0, 0.8, 0], cam: [-0.6, 6.4, 10.2], radius: 3.2 },
+          { num: 3, title: 'Controller / Orchestrator', desc: 'Satu dasbor pusat: tulis kebijakan sekali, semua cabang ikut. Cabang baru cukup dicolok (Zero-Touch Provisioning).', focus: [1.5, 0.9, -2.2], cam: [1.5, 3.6, 4.2], radius: 1.5 },
+          { num: 4, title: 'Kantor Pusat (Hub) & Data Center', desc: 'Tunnel dari semua cabang bertemu di edge hub yang melindungi server aplikasi.', focus: [5.8, 0.9, 0], cam: [5.8, 4.2, 8.2], radius: 2.0 }
+        ],
+        build(api) { buildSdwan(api, false); }
+      },
+      {
+        label: 'SD-WAN: Brownout, Pindah Otomatis',
+        cam: [0, 8.4, 15.6],
+        target: [0, 0.6, 0],
+        callouts: [
+          { num: 1, title: 'Cabang Mendeteksi Penurunan Kualitas', desc: 'Probe SD-WAN melihat packet loss 8% dan jitter tinggi pada MPLS, padahal port masih up/up sehingga routing biasa tidak sadar.', focus: [-5.6, 0.5, -2.4], cam: [-4.4, 4.6, 5.0], radius: 2.0 },
+          { num: 2, title: 'Underlay MPLS Memburuk (Merah)', desc: 'Tabel routing tetap normal, tetapi kualitasnya buruk. Hanya sedikit paket yang masih mengalir pelan.', focus: [-1.3, 0.8, -2.6], cam: [-1.3, 4.0, 4.0], radius: 1.8 },
+          { num: 3, title: 'Controller Memerintahkan Pindah Jalur', desc: 'Kebijakan "VoIP butuh loss < 1%" memindahkan suara/video ke link Internet yang sehat dalam hitungan detik.', focus: [1.5, 0.9, -2.2], cam: [1.5, 3.6, 4.2], radius: 1.5 },
+          { num: 4, title: 'Pusat Tetap Terjangkau', desc: 'Aplikasi penting berjalan normal lewat jalur hijau. NOC cukup mengecek pesan alarm, tanpa pelanggan perlu menelepon.', focus: [5.8, 0.9, 0], cam: [5.8, 4.2, 8.2], radius: 2.0 }
+        ],
+        build(api) { buildSdwan(api, true); }
+      },
+      {
+        label: 'Anti-DDoS: Tanpa Perlindungan',
+        cam: [0, 8.0, 15.4],
+        target: [0, 0.6, 0],
+        callouts: [
+          { num: 1, title: 'Botnet Menembak Ribuan Paket', desc: 'Ribuan perangkat terinfeksi (CCTV, PC, router rumah) mengirim banjir trafik serentak ke satu IP korban.', focus: [-6.4, 0.8, 0], cam: [-5.0, 4.8, 7.4], radius: 3.0 },
+          { num: 2, title: 'Router Edge ISP Kewalahan', desc: 'Seluruh banjir diteruskan ke kabel pelanggan karena tidak ada yang menyaring.', focus: [-2.2, 1.0, 0], cam: [-2.2, 3.8, 5.8], radius: 1.8 },
+          { num: 4, title: 'Kabel 200 Mbps Penuh, Layanan Mati', desc: 'Serangan 5 Gbps menjenuhkan kabel sebelum sampai ke firewall pelanggan. Pelanggan down walau perangkatnya sehat.', focus: [5.8, 0.9, 0], cam: [5.8, 4.2, 8.2], radius: 2.0 }
+        ],
+        build(api) { buildDdos(api, false); }
+      },
+      {
+        label: 'Anti-DDoS: Scrubbing Center Aktif',
+        cam: [0, 8.2, 15.8],
+        target: [0.4, 0.6, -0.6],
+        callouts: [
+          { num: 1, title: 'Serangan Terdeteksi (NetFlow)', desc: 'Lonjakan UDP tidak wajar menuju satu IP pelanggan memicu mitigasi otomatis atau lewat NOC.', focus: [-6.4, 0.8, 0], cam: [-5.0, 4.8, 7.4], radius: 3.0 },
+          { num: 2, title: 'Pengalihan BGP ke Scrubbing', desc: 'Router edge mengiklankan prefix korban lewat BGP sehingga seluruh trafik menuju korban dibelokkan ke Scrubbing Center.', focus: [-2.2, 1.0, 0], cam: [-2.2, 3.8, 5.8], radius: 1.8 },
+          { num: 3, title: 'Scrubbing Center Menyaring', desc: 'Trafik serangan dibuang di sini, hanya trafik sah (clean traffic) yang dilanjutkan.', focus: [2.3, 0.9, -3.0], cam: [2.3, 4.2, 4.0], radius: 2.0 },
+          { num: 4, title: 'Clean Pipe ke Pelanggan', desc: 'Trafik bersih kembali ke pelanggan lewat tunnel GRE atau jalur khusus. Pelanggan tetap online selama diserang.', focus: [5.8, 0.9, 0], cam: [5.8, 4.2, 8.2], radius: 2.0 }
+        ],
+        build(api) { buildDdos(api, true); }
       }
     ]
   }

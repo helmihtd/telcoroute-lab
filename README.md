@@ -4,7 +4,7 @@ Platform belajar interaktif berbahasa Indonesia untuk menguasai **Routing Fixed 
 
 ## Fitur Utama
 
-- **Kurikulum 7 Modul Terstruktur**: Dari anatomi jaringan Fixed Telco, subnetting WAN (`/30`, `/31`, `/29`), static routing, OSPF Ring Metro-E, perbandingan L2VPN QinQ vs MPLS L3VPN, BGP & ekosistem **On-Net CDN / IXP Domestik / Uplink Internasional (IGW)**, hingga metodologi troubleshooting NOC.
+- **Kurikulum 8 Modul Terstruktur**: Dari anatomi jaringan Fixed Telco, subnetting WAN (`/30`, `/31`, `/29`), static routing, OSPF Ring Metro-E, perbandingan L2VPN QinQ vs MPLS L3VPN, BGP & ekosistem **On-Net CDN / IXP Domestik / Uplink Internasional (IGW)**, metodologi troubleshooting NOC, hingga produk B2B lanjutan SD-WAN & Anti-DDoS.
 - **Visual Topology & Packet X-Ray Studio (6 Topologi Nyata)**:
   1. Corporate Dedicated Leased Line (DIA / Astinet)
   2. Corporate L2VPN (Metro-Ethernet QinQ / Double VLAN Tag & MTU)

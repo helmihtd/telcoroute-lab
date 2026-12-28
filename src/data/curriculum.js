@@ -10,5 +10,6 @@ import mod4 from './modules/mod4.js';
 import mod5 from './modules/mod5.js';
 import mod6 from './modules/mod6.js';
 import mod7 from './modules/mod7.js';
+import mod8 from './modules/mod8.js';
 
-export const CURRICULUM_MODULES = [mod1, mod2, mod3, mod4, mod5, mod6, mod7];
+export const CURRICULUM_MODULES = [mod1, mod2, mod3, mod4, mod5, mod6, mod7, mod8];

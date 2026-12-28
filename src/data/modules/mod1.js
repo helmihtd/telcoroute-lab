@@ -71,9 +71,9 @@ export default {
       }
     },
     {
-      heading: '5. Katalog 4 Produk Utama Fixed Telco Corporate',
+      heading: '5. Katalog 6 Produk Utama Fixed Telco Corporate',
       paragraphs: [
-        'Hampir semua pesanan Corporate yang akan Anda tangani jatuh ke salah satu dari empat produk di bawah. Hafalkan perbedaannya karena inilah dasar membaca dokumen SID (Service ID) dan Work Order.'
+        'Hampir semua pesanan Corporate yang akan Anda tangani jatuh ke salah satu dari enam produk di bawah. Hafalkan perbedaannya karena inilah dasar membaca dokumen SID (Service ID) dan Work Order.'
       ],
       table: {
         headers: ['Layanan', 'Layer', 'Siapa Pegang Routing?', 'Contoh Pesanan Pelanggan'],
@@ -81,7 +81,9 @@ export default {
           ['Dedicated Leased Line / DIA', 'Layer 3', 'Telco beri IP WAN /30 dan blok publik /29; pelanggan arahkan default route ke PE', 'Kantor bank butuh internet simetris 200 Mbps'],
           ['L2VPN (Metro-E / Clear Channel)', 'Layer 2', 'Pelanggan sendiri (Telco seperti kabel LAN virtual)', 'HQ Jakarta ke DRC Bekasi satu segmen VLAN'],
           ['MPLS L3VPN (IP-VPN)', 'Layer 3 + VRF', 'Telco tukar rute dengan tiap cabang via static atau eBGP di VRF terisolasi', 'Retail 50 cabang butuh jaringan privat antar-cabang'],
-          ['IP Transit / Uplink Internasional', 'Layer 3 (BGP)', 'Pelanggan punya ASN dan blok /24 sendiri', 'ISP lokal membeli kapasitas ke Singapura/HK']
+          ['IP Transit / Uplink Internasional', 'Layer 3 (BGP)', 'Pelanggan punya ASN dan blok /24 sendiri', 'ISP lokal membeli kapasitas ke Singapura/HK'],
+          ['Managed SD-WAN', 'Overlay L3/L4–L7 (IPsec Tunnel)', 'Controller terpusat memilih link terbaik (MPLS + Internet + 4G) per aplikasi', 'Retail/F&B 200 cabang butuh failover cepat & akses SaaS langsung'],
+          ['Managed Anti-DDoS (Clean Pipe)', 'L3–L7 Security (BGP Diversion + GRE)', 'BGP Telco membelokkan serangan ke Scrubbing Center, trafik bersih dikirim via GRE', 'Bank / E-commerce / Game butuh link DIA tetap hidup saat diserang 10 Gbps']
         ]
       },
       tip: {

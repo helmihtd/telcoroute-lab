@@ -18,7 +18,8 @@ export const CLI_CATEGORIES = [
   'VLAN & L2VPN QinQ',
   'OSPF Ring',
   'BGP & CDN/IGW',
-  'MPLS L3VPN / VRF'
+  'MPLS L3VPN / VRF',
+  'SD-WAN & Anti-DDoS'
 ];
 
 export const CLI_ROSETTA = [
@@ -245,5 +246,29 @@ export const CLI_ROSETTA = [
     huawei: 'display bgp vpnv4 all peer',
     mikrotik: '/routing bgp session print',
     note: 'Memastikan PE-Jakarta dan PE-Surabaya saling bertukar rute VRF.'
+  },
+  {
+    category: 'SD-WAN & Anti-DDoS',
+    task: 'Sesuaikan MTU & TCP MSS Clamping pada tunnel IPsec',
+    cisco: 'interface Tunnel10\n ip mtu 1400\n ip tcp adjust-mss 1360',
+    huawei: 'interface Tunnel0/0/10\n mtu 1400\n tcp adjust-mss 1360',
+    mikrotik: '/ip firewall mangle add chain=forward protocol=tcp tcp-flags=syn action=change-mss new-mss=1360',
+    note: 'Wajib karena enkapsulasi IPsec menambah overhead ~50–73 byte!'
+  },
+  {
+    category: 'SD-WAN & Anti-DDoS',
+    task: 'Pantau kualitas link (SLA Probe / Failover brownout)',
+    cisco: 'show ip sla summary\nshow track brief',
+    huawei: 'display nqa results',
+    mikrotik: '/tool netwatch print detail',
+    note: 'Mengukur latency/loss/jitter agar failover tetap jalan saat port masih up/up.'
+  },
+  {
+    category: 'SD-WAN & Anti-DDoS',
+    task: 'Aktifkan BGP RTBH Blackhole darurat untuk IP korban DDoS',
+    cisco: 'ip route 192.0.2.1 255.255.255.255 Null0\n! route-map RTBH: set ip next-hop 192.0.2.1 + community 65000:666',
+    huawei: 'ip route-static 192.0.2.1 32 NULL0\n! route-policy RTBH: apply ip-address next-hop 192.0.2.1 + community 65000:666',
+    mikrotik: '/ip route add dst-address=103.50.20.10/32 blackhole\n! Advertise ke upstream dengan BGP community blackhole',
+    note: 'Menyelamatkan kapasitas backbone ISP saat serangan volumetrik; untuk layanan tetap hidup gunakan Scrubbing Clean Pipe.'
   }
 ];

@@ -493,6 +493,115 @@ export const TOPOLOGIES = [
         state.flags.customerExportedToIntl = false;
       }
     }
+  },
+  {
+    id: 'topo-b2b-sec',
+    shortLabel: '7. SD-WAN & Anti-DDoS',
+    title: 'B2B Lanjutan: SD-WAN Multi-Underlay & Anti-DDoS Scrubbing Center',
+    serviceTag: 'Managed SD-WAN • IPsec • BGP /32 Diversion',
+    description: 'Simulasikan dua skenario B2B paling dicari: (1) SD-WAN auto-steer saat Underlay MPLS mengalami brownout (port up tapi loss tinggi), dan (2) Anti-DDoS membelokkan serangan ke Scrubbing Center lalu mengembalikan Clean Pipe via GRE — atau RTBH darurat.',
+    defaultSource: 'sdw-branch',
+    defaultTarget: 'sdw-hub',
+    defaultPipeLabel: 'Tunnel 1: Underlay MPLS (SLA Utama)',
+    flags: {},
+    flows: [
+      { id: 'f-sdwan-hq', label: 'SD-WAN VoIP/ERP Cabang → HQ (10.90.0.10)', sourceNodeId: 'sdw-branch', targetNodeId: 'sdw-hub', srcIp: '10.80.1.10', dstIp: '10.90.0.10' },
+      { id: 'f-sdwan-dia', label: 'SD-WAN Local Breakout Cabang → Cloud SaaS (198.51.100.10)', sourceNodeId: 'sdw-branch', targetNodeId: 'saas-cloud', srcIp: '10.80.1.10', dstIp: '198.51.100.10' },
+      { id: 'f-ddos-hq', label: 'Trafik Internet Masuk → Server Publik HQ (103.50.20.10)', sourceNodeId: 'saas-cloud', targetNodeId: 'sdw-hub', srcIp: '198.51.100.10', dstIp: '103.50.20.10' }
+    ],
+    nodes: [
+      {
+        id: 'sdw-branch', label: 'CPE-SDWAN-CABANG', subtitle: 'Overlay IPsec • 10.80.1.0/24', role: 'cpe', x: 90, y: 215,
+        routes: [
+          { prefix: '10.90.0.0/24', protocol: 'ebgp', ad: 20, localPref: 250, nextNodeId: 'mpls-pe', outLinkId: 'b2b-mpls-1', pipeLabel: 'Tunnel 1: Underlay MPLS (SLA Utama)', note: 'SLA Sehat: Loss 0% • Jitter 2 ms' },
+          { prefix: '10.90.0.0/24', protocol: 'ebgp', ad: 20, localPref: 150, nextNodeId: 'inet-edge', outLinkId: 'b2b-inet-1', pipeLabel: 'Tunnel 2: Underlay Broadband IPsec', note: 'Cadangan Aktif / SaaS Breakout' },
+          { prefix: '0.0.0.0/0', protocol: 'static', ad: 1, nextNodeId: 'inet-edge', outLinkId: 'b2b-inet-1', pipeLabel: 'Local Internet Breakout (DIA)', note: 'Akses langsung M365/Cloud tanpa muter HQ' }
+        ]
+      },
+      {
+        id: 'mpls-pe', label: 'PE-MPLS-UNDERLAY', subtitle: 'SLA Privat Telco', role: 'pe', x: 365, y: 95,
+        routes: [
+          { prefix: '10.90.0.0/24', protocol: 'ebgp', ad: 20, nextNodeId: 'sdw-hub', outLinkId: 'b2b-mpls-2', note: 'Underlay MPLS menuju Hub HQ' },
+          { prefix: '10.80.1.0/24', protocol: 'ebgp', ad: 20, nextNodeId: 'sdw-branch', outLinkId: 'b2b-mpls-1', note: 'Balik ke Edge SD-WAN Cabang' }
+        ]
+      },
+      {
+        id: 'inet-edge', label: 'ISP-EDGE-DDoS', subtitle: 'DIA + BGP Diversion', role: 'igw', x: 365, y: 255,
+        routes: [
+          { prefix: '10.80.1.0/24', protocol: 'ebgp', ad: 20, nextNodeId: 'sdw-branch', outLinkId: 'b2b-inet-1', note: 'Balik ke Cabang via DIA' },
+          { prefix: '0.0.0.0/0', protocol: 'ebgp', ad: 20, nextNodeId: 'saas-cloud', outLinkId: 'b2b-saas', pipeLabel: 'Internet / SaaS Cloud', note: 'Default keluar ke Internet global' },
+          { prefix: '10.90.0.0/24', protocol: 'ebgp', ad: 20, localPref: 200, nextNodeId: 'sdw-hub', outLinkId: 'b2b-inet-2', pipeLabel: 'Tunnel 2: Underlay Broadband IPsec', note: 'Jalur langsung DIA ke Hub HQ' },
+          { prefix: '103.50.20.10/32', active: false, protocol: 'ebgp', ad: 20, localPref: 400, nextNodeId: 'scrub-center', outLinkId: 'b2b-divert', pipeLabel: 'Anti-DDoS BGP Diversion (/32)', note: 'Belokkan trafik ke Scrubbing Center!' },
+          { prefix: '103.50.20.0/24', protocol: 'static', ad: 1, nextNodeId: 'sdw-hub', outLinkId: 'b2b-inet-2', pipeLabel: 'Pipa DIA Normal ke HQ', note: 'Trafik publik HQ 103.50.20.0/24' }
+        ]
+      },
+      {
+        id: 'scrub-center', label: 'SCRUBBING-CENTER', subtitle: 'Clean Pipe Mitigation', role: 'cdn', x: 560, y: 355,
+        routes: [
+          { prefix: '103.50.20.0/24', protocol: 'static', ad: 1, nextNodeId: 'sdw-hub', outLinkId: 'b2b-clean-gre', pipeLabel: 'Clean Pipe GRE Tunnel', note: 'Serangan dibuang, trafik bersih dikirim via GRE' },
+          { prefix: '0.0.0.0/0', protocol: 'static', ad: 1, nextNodeId: 'inet-edge', outLinkId: 'b2b-divert', note: 'Balik ke Edge ISP' }
+        ]
+      },
+      {
+        id: 'sdw-hub', label: 'HQ-HUB-PROTECTED', subtitle: '10.90.0.0/24 • 103.50.20.10', role: 'cpe', x: 685, y: 165,
+        routes: [
+          { prefix: '10.80.1.0/24', protocol: 'ebgp', ad: 20, localPref: 250, nextNodeId: 'mpls-pe', outLinkId: 'b2b-mpls-2', note: 'Balik ke Cabang via MPLS (Utama)' },
+          { prefix: '10.80.1.0/24', protocol: 'ebgp', ad: 20, localPref: 150, nextNodeId: 'inet-edge', outLinkId: 'b2b-inet-2', note: 'Balik ke Cabang via Broadband IPsec' },
+          { prefix: '0.0.0.0/0', protocol: 'static', ad: 1, nextNodeId: 'inet-edge', outLinkId: 'b2b-inet-2', note: 'Default keluar ke ISP Edge' }
+        ]
+      },
+      {
+        id: 'saas-cloud', label: 'INET / BOTNET / SaaS', subtitle: '198.51.100.10 (External)', role: 'cloud', x: 845, y: 275,
+        routes: [
+          { prefix: '10.80.1.0/24', protocol: 'ebgp', ad: 20, nextNodeId: 'inet-edge', outLinkId: 'b2b-saas', note: 'Rute balik ke cabang via ISP' },
+          { prefix: '103.50.20.0/24', protocol: 'ebgp', ad: 20, nextNodeId: 'inet-edge', outLinkId: 'b2b-saas', note: 'Rute menuju IP publik HQ' }
+        ]
+      }
+    ],
+    links: [
+      { id: 'b2b-mpls-1', from: 'sdw-branch', to: 'mpls-pe', label: 'MPLS 50M', bw: '50M', latencyMs: 3, status: 'up' },
+      { id: 'b2b-mpls-2', from: 'mpls-pe', to: 'sdw-hub', label: 'MPLS Hub', bw: '100M', latencyMs: 3, status: 'up' },
+      { id: 'b2b-inet-1', from: 'sdw-branch', to: 'inet-edge', label: 'BB IPsec', bw: '200M', latencyMs: 6, status: 'up' },
+      { id: 'b2b-inet-2', from: 'inet-edge', to: 'sdw-hub', label: 'DIA 200M', bw: '200M', latencyMs: 5, status: 'up' },
+      { id: 'b2b-divert', from: 'inet-edge', to: 'scrub-center', label: 'BGP Divert', bw: '100G', latencyMs: 2, status: 'up' },
+      { id: 'b2b-clean-gre', from: 'scrub-center', to: 'sdw-hub', label: 'Clean GRE', bw: '200M', latencyMs: 4, status: 'up', curve: 46, isBackup: true },
+      { id: 'b2b-saas', from: 'inet-edge', to: 'saas-cloud', label: 'IGW / IXP', bw: '100G', latencyMs: 8, status: 'up' }
+    ],
+    faults: [
+      { id: 'fault-sdwan-brownout', label: 'SD-WAN: MPLS Brownout (Auto-Steer ke Broadband IPsec)' },
+      { id: 'fault-ddos-scrub', label: 'Anti-DDoS: Mitigasi Scrubbing Aktif (BGP /32 + Clean Pipe GRE)' },
+      { id: 'fault-ddos-rtbh', label: 'Anti-DDoS: Darurat RTBH Blackhole (Drop di Edge ISP)' }
+    ],
+    applyFault(state, faultId) {
+      if (faultId === 'fault-sdwan-brownout') {
+        const branch = state.nodes.find((n) => n.id === 'sdw-branch');
+        const hub = state.nodes.find((n) => n.id === 'sdw-hub');
+        const bMpls = branch?.routes.find((r) => r.outLinkId === 'b2b-mpls-1');
+        const hMpls = hub?.routes.find((r) => r.outLinkId === 'b2b-mpls-2');
+        if (bMpls) {
+          bMpls.localPref = 80;
+          bMpls.note = 'BROWNOUT! Loss 8% • Jitter 65 ms (SLA gagal)';
+        }
+        if (hMpls) {
+          hMpls.localPref = 80;
+          hMpls.note = 'BROWNOUT! Loss 8% • Jitter 65 ms (SLA gagal)';
+        }
+      } else if (faultId === 'fault-ddos-scrub') {
+        const edge = state.nodes.find((n) => n.id === 'inet-edge');
+        const divertRoute = edge?.routes.find((r) => r.prefix === '103.50.20.10/32');
+        if (divertRoute) divertRoute.active = true;
+      } else if (faultId === 'fault-ddos-rtbh') {
+        const edge = state.nodes.find((n) => n.id === 'inet-edge');
+        const rtbhRoute = edge?.routes.find((r) => r.prefix === '103.50.20.10/32');
+        if (rtbhRoute) {
+          rtbhRoute.active = true;
+          rtbhRoute.blackhole = true;
+          rtbhRoute.nextNodeId = 'null0';
+          rtbhRoute.pipeLabel = 'RTBH Blackhole (Null0 • 65000:666)';
+          rtbhRoute.note = 'DARURAT RTBH: Semua trafik ke IP korban dibuang di Edge ISP untuk menyelamatkan link!';
+        }
+      }
+    }
   }
 ];
 

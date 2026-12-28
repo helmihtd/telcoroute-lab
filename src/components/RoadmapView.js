@@ -30,7 +30,7 @@ export function renderRoadmapView(container, ctx) {
     <div class="view-header">
       <div>
         <h2 class="view-title">Roadmap Belajar Fixed Telecom: Dasar hingga Corporate &amp; Carrier Edge</h2>
-        <p class="view-desc">Semua 7 modul terbuka bebas sejak awal. Ikuti urutan yang direkomendasikan dari analogi lapangan menuju bedah teknis standar CCNA, lalu langsung uji alur paketnya di Simulator Topologi.</p>
+        <p class="view-desc">Semua 8 modul terbuka bebas sejak awal. Ikuti urutan yang direkomendasikan dari analogi lapangan menuju bedah teknis standar CCNA, lalu langsung uji alur paketnya di Simulator Topologi.</p>
       </div>
     </div>
 

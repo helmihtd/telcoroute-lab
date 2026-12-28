@@ -63,6 +63,13 @@ export function mountTopology3D(container, { topoState, trace, currentHopIdx, se
         const pop = createBuildingCutaway({ width: 4.6, depth: 3.4, height: 2.3, accentColor: 0x22c55e, hasWindow: false });
         pop.position.set(2.4, 0, 0);
         api.scene.add(pop);
+      } else if (topoState.id === 'topo-b2b-sec') {
+        const branch = createBuildingCutaway({ width: 3.0, depth: 2.8, height: 2.0, accentColor: 0x14b8d4 });
+        branch.position.set(-5.1, 0, 0);
+        api.scene.add(branch);
+        const hq = createBuildingCutaway({ width: 3.1, depth: 2.9, height: 2.1, accentColor: 0x22c55e, hasWindow: false });
+        hq.position.set(3.1, 0, -0.7);
+        api.scene.add(hq);
       }
 
       const nodePosMap = new Map();
